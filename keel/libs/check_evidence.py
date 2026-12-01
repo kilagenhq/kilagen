@@ -29,7 +29,8 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from .keel_lib import get_warnings, load_model, reset_warnings, scan_documents
+from .keel_lib import (get_warnings, load_model, report_block, reset_warnings,
+                       scan_documents)
 
 # How long a piece of evidence stays good, in the closed set schedule.yml
 # already uses for recurrence. One vocabulary of periodicity, not two.
@@ -146,17 +147,6 @@ def _used_by(requirements: list[tuple[str, str]]) -> str:
         for standard, refs in sorted(by_standard.items()))
 
 
-def _report(title: str, note: str, rows: list[tuple]) -> None:
-    print(f"\n{title} ({len(rows)}): {note}\n")
-    columns = max(len(row) for row in rows)
-    widths = [max(len(str(row[i])) for row in rows if i < len(row)) for i in range(columns)]
-    for row in rows:
-        # A column nobody filled is not printed: it would only push the next
-        # one to the right.
-        cells = [str(cell).ljust(widths[i]) for i, cell in enumerate(row) if widths[i]]
-        print(("  * " + "    ".join(cells)).rstrip())
-
-
 def main(strict: bool = False) -> int:
     """Return 1 when something needs attention, 0 when nothing does.
 
@@ -192,7 +182,7 @@ def main(strict: bool = False) -> int:
 
     for key, title, note in REPORTS:
         if found[key]:
-            _report(title, note, found[key])
+            report_block(title, note, found[key])
 
     things = "1 thing" if attention == 1 else f"{attention} things"
     print(f"\n{things} to fix. "

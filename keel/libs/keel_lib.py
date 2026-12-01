@@ -294,6 +294,22 @@ def load_config() -> dict:
     return _load_yaml(cfg_path) or _DEFAULT_CONFIG
 
 
+def report_block(title: str, note: str, rows: list[tuple]) -> None:
+    """One finding of a report: its title, how many, why it matters, the rows.
+
+    Shared by the reports that are read by a person and kept by a CI: plain
+    text, one row per thing to look at, columns lined up.
+    """
+    print(f"\n{title} ({len(rows)}): {note}\n")
+    columns = max(len(row) for row in rows)
+    widths = [max(len(str(row[i])) for row in rows if i < len(row)) for i in range(columns)]
+    for row in rows:
+        # A column nobody filled is not printed: it would only push the next
+        # one to the right.
+        cells = [str(cell).ljust(widths[i]) for i, cell in enumerate(row) if widths[i]]
+        print(("  * " + "    ".join(cells)).rstrip())
+
+
 # A year, a quarter or a half, as one hyphen-separated piece of an id.
 _PERIOD_PIECE = re.compile(r"^(?:(?:19|20)\d\d|q[1-4]|h[12])$")
 

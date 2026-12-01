@@ -60,8 +60,8 @@ _CATALOG_HEADER = (
     "# A requirement points at an entry by its id.\n"
 )
 _STATE_HEADER = (
-    "# What was last found for each entry of the evidence catalog.\n"
-    "# Written by 'kilagen update evidence'; do not edit by hand.\n"
+    "# The day each entry of the evidence catalog was last collected.\n"
+    "# 'kilagen update evidence' rewrites this file: a comment added here is not kept.\n"
 )
 
 # A scalar YAML reads back as the same string without quotes: it starts with a
