@@ -143,6 +143,16 @@ class EvidenceCatalogTests(ProgramTestCase):
         self.assertTrue(any("'access-review-q3-2026' carries a period (q3, 2026)" in e
                             for e in errors), errors)
 
+    def test_an_edition_year_is_a_period_like_any_other(self):
+        # No exception for the year of a standard's edition: an exception is
+        # how `access-review-2026` gets back in. Write `iso-27001-certificate`.
+        self.write("model/evidence.yml", """\
+            evidence:
+              - id: iso-27001-2022-certificate
+                name: ISO/IEC 27001 certificate
+            """)
+        self.assertTrue(any("carries a period (2022)" in e for e in self._errors()))
+
     def test_digits_that_are_not_a_period_are_left_alone(self):
         self.write("model/evidence.yml", """\
             evidence:
