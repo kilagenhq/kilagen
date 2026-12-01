@@ -51,6 +51,65 @@ class VocabularyCoherenceTests(ProgramTestCase):
         self.assertTrue(any("its id says 'iam'" in e for e in errors), errors)
 
 
+class EvidenceCatalogTests(ProgramTestCase):
+    CATALOG = """\
+        evidence:
+          - id: access-review
+            name: Quarterly user access review
+            owner: role-owner
+          - id: pentest-report
+            name: Annual penetration test
+        """
+
+    def _errors(self):
+        return vsr.check_evidence_catalog(self.documents(), load_model())
+
+    def test_a_program_without_a_catalog_has_nothing_to_report(self):
+        self.assertEqual(load_model()["evidence"], [])
+        self.assertEqual(self._errors(), [])
+
+    def test_a_coherent_catalog_resolves(self):
+        self.write("model/evidence.yml", self.CATALOG)
+        self.assertEqual([e["id"] for e in load_model()["evidence"]],
+                         ["access-review", "pentest-report"])
+        self.assertEqual(self._errors(), [])
+
+    def test_an_id_declared_twice_is_reported_once(self):
+        # Three entries, one id: it is one mistake, and one line names it.
+        self.write("model/evidence.yml", """\
+            evidence:
+              - id: access-review
+                name: Quarterly user access review
+              - id: access-review
+                name: Privileged access review
+              - id: access-review
+                name: A third one
+            """)
+        errors = self._errors()
+        self.assertEqual(len([e for e in errors if "more than once" in e]), 1, errors)
+        self.assertTrue(any("'access-review'" in e for e in errors), errors)
+
+    def test_an_owner_that_is_no_role_is_reported(self):
+        self.write("model/evidence.yml", self.CATALOG.replace("role-owner", "role-nobody"))
+        errors = self._errors()
+        self.assertTrue(any("access-review" in e and "'role-nobody' resolves to no role" in e
+                            for e in errors), errors)
+
+    def test_an_entry_without_an_owner_is_not_an_error(self):
+        # The schema makes the owner optional; a reference check has nothing
+        # to resolve when there is no reference.
+        self.write("model/evidence.yml", "evidence:\n  - id: pentest-report\n    name: Annual penetration test\n")
+        self.assertEqual(self._errors(), [])
+
+    def test_the_catalog_travels_in_the_registry(self):
+        from kilagen.libs import build_site
+        self.write("model/evidence.yml", self.CATALOG)
+        registry = build_site.build_registry_json(
+            {"name": "Test"}, [], load_model(), {}, {}, {})
+        self.assertEqual([e["id"] for e in registry["model"]["evidence"]],
+                         ["access-review", "pentest-report"])
+
+
 class RelationTests(ProgramTestCase):
     def test_the_seeded_relations_resolve(self):
         self.assertEqual(vsr.check_relations(self.documents()), [])

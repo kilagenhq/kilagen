@@ -8,7 +8,7 @@ This project follows [semantic versioning](https://semver.org).
 
 ### Added
 
-- `program/model/evidence.yml`, the evidence catalog: an optional file where each piece of evidence is declared once, with an id, a name and, when known, its freshness, owner, what it is expected to contain, its collector, its link and the day it was collected. `kilagen check` validates its shape. Nothing reads it yet.
+- `program/model/evidence.yml`, the evidence catalog: an optional file where each piece of evidence is declared once, with an id, a name and, when known, its freshness, owner, what it is expected to contain, its collector, its link and the day it was collected. `kilagen check` validates its shape, and fails when two entries share an id or an owner is not an existing role. `kilagen build` writes the catalog into `registry.json` under `model.evidence`. No requirement points at it yet.
 
 ## 0.1.0 - 2026-09-21
 

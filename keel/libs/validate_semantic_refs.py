@@ -7,7 +7,9 @@ it names actually exists:
   1. Facets (``domains``, ``capabilities``, ``systems``) resolve to the closed
      vocabularies in ``program/model/``.
   2. The vocabularies are internally coherent — a capability's id is namespaced
-     under a domain that exists, and agrees with its own ``domain:``.
+     under a domain that exists, and agrees with its own ``domain:``; no two
+     entries of the evidence catalog share an id, and each one's ``owner`` is
+     a role that exists.
   3. Every id in ``related``, ``supersedes`` and ``excepted_by`` resolves to
      a document that exists.
   4. Every role reference (``owner``, ``approved_by``, ``reviewed_by``,
@@ -104,6 +106,35 @@ def check_vocabulary_coherence(model: dict) -> list[str]:
             errors.append(
                 f"  model/capabilities.yml: '{cap_id}' declares domain "
                 f"'{cap.get('domain')}' but its id says '{prefix}'"
+            )
+    return errors
+
+
+def check_evidence_catalog(documents: list[dict], model: dict) -> list[str]:
+    """The catalog must agree with itself and with the roles.
+
+    An id is what a requirement points at and what the place holding the
+    artefacts is named after, so two entries sharing one would be two things
+    filed in the same place and no way to say which was meant. And an entry's
+    owner is a role like any other owner: it has to exist.
+    """
+    roles = {doc["id"] for doc in documents if doc.get("type") == "role"}
+    seen: set[str] = set()
+    reported: set[str] = set()
+    errors: list[str] = []
+    for entry in model.get("evidence") or []:
+        entry_id = entry.get("id")
+        if not isinstance(entry_id, str):
+            continue  # the schema reports an entry with no usable id
+        if entry_id in seen and entry_id not in reported:
+            reported.add(entry_id)
+            errors.append(f"  model/evidence.yml: '{entry_id}' is declared more than once")
+        seen.add(entry_id)
+        owner = entry.get("owner")
+        if isinstance(owner, str) and owner not in roles:
+            errors.append(
+                f"  model/evidence.yml: {entry_id}: owner: '{owner}' resolves to "
+                f"no role in program/roles/"
             )
     return errors
 
@@ -347,6 +378,7 @@ def main() -> int:
     groups = (
         ("Facet references", check_facets(documents, model)),
         ("Vocabulary coherence", check_vocabulary_coherence(model)),
+        ("Evidence catalog", check_evidence_catalog(documents, model)),
         ("Document relations", check_relations(documents)),
         ("Role references", check_roles(documents)),
         ("Requirement references", check_requirements(documents)),

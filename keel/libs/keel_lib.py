@@ -299,14 +299,16 @@ def load_model() -> dict:
 
     Returns:
         ``{"domains": [...], "capabilities": [...], "systems": [...],
-        "risk_taxonomy": {...}}``. A missing file yields an empty collection;
-        the validators are what report it as an error.
+        "evidence": [...], "risk_taxonomy": {...}}``. A missing file yields an
+        empty collection; the validators are what report it as an error.
     """
-    model = {"domains": [], "capabilities": [], "systems": [], "risk_taxonomy": {}}
+    model = {"domains": [], "capabilities": [], "systems": [], "evidence": [],
+             "risk_taxonomy": {}}
     for key, filename, list_key in (
         ("domains", "domains.yml", "domains"),
         ("capabilities", "capabilities.yml", "capabilities"),
         ("systems", "systems.yml", "systems"),
+        ("evidence", "evidence.yml", "evidence"),
     ):
         path = MODEL / filename
         if not path.is_file():
