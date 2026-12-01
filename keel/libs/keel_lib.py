@@ -695,6 +695,7 @@ PROGRAM_FILE_RULES: tuple[tuple[str, str | None], ...] = (
     ("model/capabilities.yml", "model-capabilities.schema.json"),
     ("model/systems.yml", "model-systems.schema.json"),
     ("model/risk-taxonomy.yml", "model-risk-taxonomy.schema.json"),
+    ("model/evidence.yml", "model-evidence.schema.json"),
     ("model/frameworks/*.yml", "framework-vocab.schema.json"),
 )
 

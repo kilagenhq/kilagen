@@ -4,6 +4,12 @@ Notable changes to the `kilagen` package.
 
 This project follows [semantic versioning](https://semver.org).
 
+## [Unreleased]
+
+### Added
+
+- `program/model/evidence.yml`, the evidence catalog: an optional file where each piece of evidence is declared once, with an id, a name and, when known, its freshness, owner, what it is expected to contain, its collector, its link and the day it was collected. `kilagen check` validates its shape. Nothing reads it yet.
+
 ## 0.1.0 - 2026-09-21
 
 ### Added

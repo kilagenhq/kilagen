@@ -267,6 +267,84 @@ requirements:
         self.assertFalse(self._with('    how_demonstrated:\n      - name: "SOC 2"\n'))
 
 
+class EvidenceCatalogTests(unittest.TestCase):
+    """program/model/evidence.yml: each piece of evidence, declared once.
+
+    Only `id` and `name` are required, on purpose: an entry is declared before
+    anything is filed, and a catalog that demanded a link and a date up front
+    would be written after the fact or not at all.
+    """
+
+    CATALOG = Draft202012Validator(load_schema("model-evidence.schema.json"))
+
+    FULL = """\
+evidence:
+  - id: access-review
+    name: Quarterly user access review
+    freshness: quarterly
+    owner: role-it-manager
+    expects: The full user export of each system, and the signed review.
+    collector: manual
+    url: https://evidence.example.com/access-review
+    collected: 2026-09-30
+"""
+
+    MINIMAL = """\
+evidence:
+  - id: pentest-report
+    name: Annual penetration test
+"""
+
+    def _valid(self, text: str) -> bool:
+        return not list(self.CATALOG.iter_errors(yaml.load(text, Loader=StringLoader)))
+
+    def test_a_complete_entry_is_valid(self):
+        self.assertTrue(self._valid(self.FULL))
+
+    def test_an_entry_needs_only_its_id_and_its_name(self):
+        self.assertTrue(self._valid(self.MINIMAL))
+
+    def test_a_catalog_may_be_empty(self):
+        self.assertTrue(self._valid("evidence: []\n"))
+
+    def test_the_file_is_a_mapping_like_every_other_vocabulary(self):
+        self.assertFalse(self._valid("- id: pentest-report\n  name: Annual penetration test\n"))
+
+    def test_an_entry_without_a_name_is_refused(self):
+        self.assertFalse(self._valid("evidence:\n  - id: pentest-report\n"))
+
+    def test_an_entry_without_an_id_is_refused(self):
+        self.assertFalse(self._valid("evidence:\n  - name: Annual penetration test\n"))
+
+    def test_an_id_is_lowercase_kebab_case(self):
+        # The id names the place the artefacts are kept, so it has to survive
+        # being a folder name on anything.
+        for bad in ("Access_Review", "access review", "-access-review"):
+            self.assertFalse(self._valid(self.MINIMAL.replace("pentest-report", bad)), bad)
+
+    def test_freshness_is_the_same_closed_set_as_the_schedule(self):
+        self.assertFalse(self._valid(self.FULL.replace("quarterly", "weekly")))
+        entry = load_schema("model-evidence.schema.json")["properties"]["evidence"]["items"]
+        activity = load_schema("schedule.schema.json")["$defs"]["activity"]
+        self.assertEqual(entry["properties"]["freshness"]["enum"],
+                         activity["properties"]["frequency"]["enum"])
+
+    def test_the_owner_is_a_role_and_never_a_person(self):
+        self.assertFalse(self._valid(self.FULL.replace("role-it-manager", "jane.doe")))
+
+    def test_a_relative_path_is_not_where_evidence_lives(self):
+        self.assertFalse(self._valid(
+            self.FULL.replace("https://evidence.example.com/access-review", "./access-review")))
+
+    def test_collected_is_an_iso_date(self):
+        self.assertFalse(self._valid(self.FULL.replace("2026-09-30", "30/09/2026")))
+
+    def test_an_invented_field_is_refused(self):
+        # `status: ok` is the obvious one: whether evidence is fresh is
+        # computed from its date, and a typed-in answer would only go stale.
+        self.assertFalse(self._valid(self.MINIMAL + "    status: ok\n"))
+
+
 class PublishTests(unittest.TestCase):
     def test_publish_accepts_the_two_keywords_and_a_list(self):
         for value in ("none", "all", "[confluence]"):

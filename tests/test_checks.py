@@ -152,6 +152,43 @@ class ConfigSchemaTests(ProgramTestCase):
         self.assertTrue(self._errors())
 
 
+class EvidenceCatalogTests(ProgramTestCase):
+    """The catalog is optional, and checked the moment it exists."""
+
+    def _errors(self):
+        from kilagen.libs import validate_frontmatter as vf
+        return vf.validate_vocabularies()
+
+    def test_a_program_without_a_catalog_passes(self):
+        self.assertFalse((self.program / "model/evidence.yml").exists())
+        self.assertEqual(self._errors(), [])
+
+    def test_a_well_formed_catalog_passes(self):
+        self.write("model/evidence.yml", """\
+            evidence:
+              - id: access-review
+                name: Quarterly user access review
+                freshness: quarterly
+            """)
+        self.assertEqual(self._errors(), [])
+
+    def test_a_malformed_catalog_is_reported_with_its_path(self):
+        self.write("model/evidence.yml", """\
+            evidence:
+              - id: access-review
+                name: Quarterly user access review
+                freshness: weekly
+            """)
+        errors = self._errors()
+        self.assertTrue(any("program/model/evidence.yml" in e and "weekly" in e
+                            for e in errors), errors)
+
+    def test_the_catalog_is_a_file_check_knows_about(self):
+        from kilagen.libs import validate_frontmatter as vf
+        self.write("model/evidence.yml", "evidence: []\n")
+        self.assertFalse(any("evidence.yml" in e for e in vf.validate_file_coverage()))
+
+
 class RiskScoringTests(ProgramTestCase):
     """A risk names its scores the way the schema allows: by label.
 
