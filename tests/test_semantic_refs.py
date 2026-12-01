@@ -101,6 +101,75 @@ class EvidenceCatalogTests(ProgramTestCase):
         self.write("model/evidence.yml", "evidence:\n  - id: pentest-report\n    name: Annual penetration test\n")
         self.assertEqual(self._errors(), [])
 
+    def _point(self, ids: str):
+        self.edit("standards/std-access-control.md",
+                  "    text: Every user has a unique account.\n",
+                  f"    text: Every user has a unique account.\n    evidence: {ids}\n")
+
+    def test_a_requirement_pointing_at_a_declared_entry_resolves(self):
+        self.write("model/evidence.yml", self.CATALOG)
+        self._point("[access-review, pentest-report]")
+        self.assertEqual(self._errors(), [])
+
+    def test_two_requirements_may_share_one_entry(self):
+        self.write("model/evidence.yml", self.CATALOG)
+        self._point("[access-review]")
+        self.edit("standards/std-access-control.md",
+                  "    text: Access is granted through an approved request.\n",
+                  "    text: Access is granted through an approved request.\n"
+                  "    evidence: [access-review]\n")
+        self.assertEqual(self._errors(), [])
+
+    def test_an_id_the_catalog_does_not_declare_is_reported(self):
+        self.write("model/evidence.yml", self.CATALOG)
+        self._point("[access-review, nowhere]")
+        errors = self._errors()
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("std-access-control.md: 1.2: evidence: 'nowhere'", errors[0])
+
+    def test_an_id_is_unknown_when_there_is_no_catalog_at_all(self):
+        self._point("[access-review]")
+        self.assertTrue(any("'access-review' is not in model/evidence.yml" in e
+                            for e in self._errors()))
+
+    def test_an_id_that_carries_a_period_is_reported(self):
+        # `access-review` is the thing; `2026-q3` is a folder under it.
+        self.write("model/evidence.yml", """\
+            evidence:
+              - id: access-review-q3-2026
+                name: Access review
+            """)
+        errors = self._errors()
+        self.assertTrue(any("'access-review-q3-2026' carries a period (q3, 2026)" in e
+                            for e in errors), errors)
+
+    def test_digits_that_are_not_a_period_are_left_alone(self):
+        self.write("model/evidence.yml", """\
+            evidence:
+              - id: iso-27001-certificate
+                name: ISO/IEC 27001 certificate
+              - id: soc2-report
+                name: SOC 2 report
+              - id: tls-1-3-configuration
+                name: TLS configuration
+            """)
+        self.assertEqual(self._errors(), [])
+
+    def test_a_state_for_an_entry_nobody_declared_is_reported(self):
+        self.write("model/evidence.yml", self.CATALOG)
+        self.write("model/evidence-state.yml", """\
+            evidence:
+              access-review:
+                collected: 2026-09-30
+              long-gone:
+                collected: 2025-01-31
+            """)
+        self.assertEqual(load_model()["evidence_state"]["access-review"],
+                         {"collected": "2026-09-30"})
+        errors = self._errors()
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("evidence-state.yml: 'long-gone'", errors[0])
+
     def test_the_catalog_travels_in_the_registry(self):
         from kilagen.libs import build_site
         self.write("model/evidence.yml", self.CATALOG)

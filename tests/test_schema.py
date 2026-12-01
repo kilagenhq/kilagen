@@ -238,29 +238,26 @@ requirements:
     def _with(self, block):
         return valid(self.STANDARD + block)
 
-    def test_evidence_is_a_named_link_on_a_requirement(self):
-        self.assertTrue(self._with('    evidence:\n      - name: "SOC 2"\n        url: "https://example.com/soc2"\n'))
+    def test_evidence_is_a_list_of_catalog_ids_on_a_requirement(self):
+        self.assertTrue(self._with("    evidence: [access-review, offboarding-log]\n"))
 
-    def test_evidence_without_a_url_is_refused(self):
-        self.assertFalse(self._with('    evidence:\n      - name: "SOC 2"\n'))
+    def test_a_requirement_may_have_no_evidence_yet(self):
+        self.assertTrue(self._with("    evidence: []\n"))
 
-    def test_a_relative_path_is_not_evidence(self):
-        # A path would mean the file is in the repository, which is the thing
-        # the evidence field exists to avoid.
-        self.assertFalse(self._with('    evidence:\n      - name: "SOC 2"\n        url: "./soc2.pdf"\n'))
+    def test_an_inline_entry_is_no_longer_evidence(self):
+        # Declared once, in the catalog: an entry typed under a requirement is
+        # the copy that used to disagree with the other two.
+        self.assertFalse(self._with(
+            '    evidence:\n      - name: "SOC 2"\n        url: "https://example.com/soc2"\n'))
+
+    def test_an_evidence_id_is_lowercase_kebab_case(self):
+        self.assertFalse(self._with("    evidence: [Access_Review]\n"))
+
+    def test_the_same_evidence_is_not_listed_twice(self):
+        self.assertFalse(self._with("    evidence: [access-review, access-review]\n"))
 
     def test_a_document_may_no_longer_carry_evidence(self):
-        self.assertFalse(valid(POLICY + 'evidence:\n  - name: "SOC 2"\n    url: "https://example.com/soc2"\n'))
-
-    def test_evidence_can_say_when_it_was_collected_and_how_often_it_expires(self):
-        self.assertTrue(self._with(
-            '    evidence:\n      - name: "Access review"\n        url: "https://example.com/r"\n'
-            '        collected: 2026-09-30\n        freshness: quarterly\n        collector: okta-access-review\n'))
-
-    def test_freshness_is_the_same_closed_set_as_the_schedule(self):
-        self.assertFalse(self._with(
-            '    evidence:\n      - name: "Access review"\n        url: "https://example.com/r"\n'
-            '        freshness: whenever\n'))
+        self.assertFalse(valid(POLICY + "evidence: [access-review]\n"))
 
     def test_how_demonstrated_is_the_method_not_the_proof(self):
         self.assertTrue(self._with('    how_demonstrated: Quarterly access review export.\n'))
@@ -286,7 +283,6 @@ evidence:
     expects: The full user export of each system, and the signed review.
     collector: manual
     url: https://evidence.example.com/access-review
-    collected: 2026-09-30
 """
 
     MINIMAL = """\
@@ -336,13 +332,45 @@ evidence:
         self.assertFalse(self._valid(
             self.FULL.replace("https://evidence.example.com/access-review", "./access-review")))
 
-    def test_collected_is_an_iso_date(self):
-        self.assertFalse(self._valid(self.FULL.replace("2026-09-30", "30/09/2026")))
+    def test_the_day_it_was_collected_is_not_part_of_the_declaration(self):
+        # It changes every period; the catalog holds what does not.
+        self.assertFalse(self._valid(self.MINIMAL + "    collected: 2026-09-30\n"))
 
     def test_an_invented_field_is_refused(self):
         # `status: ok` is the obvious one: whether evidence is fresh is
         # computed from its date, and a typed-in answer would only go stale.
         self.assertFalse(self._valid(self.MINIMAL + "    status: ok\n"))
+
+
+class EvidenceStateTests(unittest.TestCase):
+    """program/model/evidence-state.yml: what was last found, by evidence id."""
+
+    STATE = Draft202012Validator(load_schema("model-evidence-state.schema.json"))
+
+    def _valid(self, text: str) -> bool:
+        return not list(self.STATE.iter_errors(yaml.load(text, Loader=StringLoader)))
+
+    def test_a_collected_date_per_evidence_id_is_valid(self):
+        self.assertTrue(self._valid("evidence:\n  access-review:\n    collected: 2026-09-30\n"))
+
+    def test_nothing_found_yet_is_valid(self):
+        self.assertTrue(self._valid("evidence: {}\n"))
+
+    def test_it_is_keyed_by_id_so_an_evidence_has_one_state(self):
+        self.assertFalse(self._valid("evidence:\n  - id: access-review\n    collected: 2026-09-30\n"))
+
+    def test_collected_is_an_iso_date(self):
+        self.assertFalse(self._valid("evidence:\n  access-review:\n    collected: 30/09/2026\n"))
+
+    def test_an_entry_says_when_it_was_collected(self):
+        self.assertFalse(self._valid("evidence:\n  access-review: {}\n"))
+
+    def test_a_key_is_shaped_like_an_evidence_id(self):
+        self.assertFalse(self._valid("evidence:\n  Access_Review:\n    collected: 2026-09-30\n"))
+
+    def test_the_declaration_does_not_leak_into_the_state(self):
+        self.assertFalse(self._valid(
+            "evidence:\n  access-review:\n    collected: 2026-09-30\n    url: https://example.com/a\n"))
 
 
 class PublishTests(unittest.TestCase):

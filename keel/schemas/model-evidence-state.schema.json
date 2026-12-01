@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kilagen.com/schemas/model-evidence-state.schema.json",
+  "title": "Kilagen evidence state",
+  "description": "program/model/evidence-state.yml — what was last found for each entry of the evidence catalog, keyed by its id. This is the only part of evidence that changes from one period to the next, kept apart so that refreshing it never rewrites the catalog. Written by `kilagen update evidence`.",
+  "type": "object",
+  "properties": {
+    "evidence": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z0-9][a-z0-9-]*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "collected": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "The day the newest artefact was produced, as YYYY-MM-DD. Evidence has an implicit expiry and this is what dates it."
+          }
+        },
+        "required": [
+          "collected"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "evidence"
+  ],
+  "additionalProperties": false
+}

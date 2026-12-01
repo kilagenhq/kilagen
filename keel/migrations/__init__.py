@@ -1,7 +1,7 @@
 """Ordered steps that bring a program's content up to a new schema version.
 
-Two exist so far, one per contract change: ``m002`` brings schema 1 to 2 and
-``m003`` brings 2 to 3. ``kilagen check`` tells users to run ``kilagen update
+Three exist so far, one per contract change: ``m002`` brings schema 1 to 2,
+``m003`` brings 2 to 3 and ``m004`` brings 3 to 4. ``kilagen check`` tells users to run ``kilagen update
 content`` when the versions disagree, and this is where that instruction leads.
 
 To add one, drop a module named ``m<NNN>_<slug>.py`` here exposing:

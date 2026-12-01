@@ -8,7 +8,13 @@ This project follows [semantic versioning](https://semver.org).
 
 ### Added
 
-- `program/model/evidence.yml`, the evidence catalog: an optional file where each piece of evidence is declared once, with an id, a name and, when known, its freshness, owner, what it is expected to contain, its collector, its link and the day it was collected. `kilagen check` validates its shape, and fails when two entries share an id or an owner is not an existing role. `kilagen build` writes the catalog into `registry.json` under `model.evidence`. No requirement points at it yet.
+- `program/model/evidence.yml`, the evidence catalog: each piece of evidence is declared once, with an id, a name and, when known, its freshness, owner, what it is expected to contain, its collector and the link to where it is kept. `kilagen build` writes it into `registry.json` under `model.evidence`.
+- `program/model/evidence-state.yml`: the day each entry was last collected, keyed by its id, apart from the catalog so that refreshing it never rewrites a declaration.
+- `kilagen check` fails when two catalog entries share an id, when an id carries a period (`2026`, `q3`, `h1`), when an owner is not an existing role, and when a requirement or the state file uses an id the catalog does not declare.
+
+### Changed
+
+- **Breaking: schema 4.** A requirement's `evidence:` is now a list of catalog ids, `evidence: [access-review]`, in place of inline entries. `kilagen update content` moves every inline entry to the catalog and its `collected:` date to the state file; identical entries become one. An id is made from the entry's name, so one that comes out dated is reported and has to be renamed by hand before `kilagen check` passes.
 
 ## 0.1.0 - 2026-09-21
 

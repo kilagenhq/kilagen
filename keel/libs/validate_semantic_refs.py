@@ -7,9 +7,10 @@ it names actually exists:
   1. Facets (``domains``, ``capabilities``, ``systems``) resolve to the closed
      vocabularies in ``program/model/``.
   2. The vocabularies are internally coherent — a capability's id is namespaced
-     under a domain that exists, and agrees with its own ``domain:``; no two
-     entries of the evidence catalog share an id, and each one's ``owner`` is
-     a role that exists.
+     under a domain that exists, and agrees with its own ``domain:``. No two
+     entries of the evidence catalog share an id, none carries a period in
+     it, and each one's ``owner`` is a role that exists; every evidence id a
+     requirement or the state file uses is one the catalog declares.
   3. Every id in ``related``, ``supersedes`` and ``excepted_by`` resolves to
      a document that exists.
   4. Every role reference (``owner``, ``approved_by``, ``reviewed_by``,
@@ -39,6 +40,7 @@ from .keel_lib import (
     load_model,
     load_publish,
     model_ids,
+    periods_in_id,
     requirement_index,
     reset_warnings,
     scan_documents,
@@ -111,12 +113,16 @@ def check_vocabulary_coherence(model: dict) -> list[str]:
 
 
 def check_evidence_catalog(documents: list[dict], model: dict) -> list[str]:
-    """The catalog must agree with itself and with the roles.
+    """The catalog must agree with itself, with the roles and with its users.
 
     An id is what a requirement points at and what the place holding the
     artefacts is named after, so two entries sharing one would be two things
-    filed in the same place and no way to say which was meant. And an entry's
-    owner is a role like any other owner: it has to exist.
+    filed in the same place and no way to say which was meant. For the same
+    reason it carries no period: `access-review` is the thing and `2026-q3` is
+    a folder under it, and an id with a date in it is a new piece of evidence
+    every quarter. An entry's owner is a role like any other owner. And every
+    id used anywhere — on a requirement, in the state file — has to be one the
+    catalog declares.
     """
     roles = {doc["id"] for doc in documents if doc.get("type") == "role"}
     seen: set[str] = set()
@@ -126,15 +132,42 @@ def check_evidence_catalog(documents: list[dict], model: dict) -> list[str]:
         entry_id = entry.get("id")
         if not isinstance(entry_id, str):
             continue  # the schema reports an entry with no usable id
-        if entry_id in seen and entry_id not in reported:
-            reported.add(entry_id)
-            errors.append(f"  model/evidence.yml: '{entry_id}' is declared more than once")
+        if entry_id in seen:
+            if entry_id not in reported:
+                reported.add(entry_id)
+                errors.append(f"  model/evidence.yml: '{entry_id}' is declared more than once")
+            continue
         seen.add(entry_id)
+        periods = periods_in_id(entry_id)
+        if periods:
+            errors.append(
+                f"  model/evidence.yml: '{entry_id}' carries a period ({', '.join(periods)}). "
+                f"An id names the thing; the period is a folder under it"
+            )
         owner = entry.get("owner")
         if isinstance(owner, str) and owner not in roles:
             errors.append(
                 f"  model/evidence.yml: {entry_id}: owner: '{owner}' resolves to "
                 f"no role in program/roles/"
+            )
+
+    for doc in documents:
+        if doc.get("type") != "standard":
+            continue
+        for req in doc.get("requirements") or []:
+            if not isinstance(req, dict):
+                continue
+            for ref in req.get("evidence") or []:
+                if isinstance(ref, str) and ref not in seen:
+                    errors.append(
+                        f"  {doc['path']}: {req.get('ref', '?')}: evidence: '{ref}' "
+                        f"is not in model/evidence.yml"
+                    )
+
+    for state_id in model.get("evidence_state") or {}:
+        if state_id not in seen:
+            errors.append(
+                f"  model/evidence-state.yml: '{state_id}' is not in model/evidence.yml"
             )
     return errors
 

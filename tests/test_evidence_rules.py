@@ -45,7 +45,8 @@ class OneVocabularyOfPeriodicityTests(unittest.TestCase):
     """
 
     def _freshness_enum(self) -> set[str]:
-        defs = _schema("frontmatter.schema.json")["$defs"]
+        # The catalog is the one place an evidence entry is described.
+        defs = _schema("model-evidence.schema.json")
         found = []
 
         def walk(node):
