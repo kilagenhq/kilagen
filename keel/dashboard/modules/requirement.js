@@ -74,11 +74,16 @@ export function mkEvidenceEntry(item, when) {
   head.appendChild(state);
   entry.appendChild(head);
 
+  /* The id is what the place holding the artefacts is named after, so it is
+     what somebody about to file one is looking for. */
+  if (item.id) entry.appendChild(mk('code', 'req-ev-id', item.id));
+
   const facts = [];
   if (item.collected) facts.push('collected ' + item.collected);
   const expires = expiresOn(item);
   if (expires) facts.push('good until ' + expires);
   if (item.collector) facts.push('via ' + item.collector);
+  if (item.owner) facts.push('owner ' + item.owner);
   if (facts.length) {
     const line = mk('div', 'req-ev-facts');
     facts.forEach(function(text) { line.appendChild(mk('span', '', text)); });

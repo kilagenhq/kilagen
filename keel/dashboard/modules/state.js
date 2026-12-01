@@ -1,7 +1,7 @@
 export const state = window.__keelState = {
   // Registry-derived
   types: [],            // the type registry, as shipped in registry.json
-  model: { domains: [], capabilities: [], systems: [], risk_taxonomy: {} },
+  model: { domains: [], capabilities: [], systems: [], evidence: [], evidence_state: {}, risk_taxonomy: {} },
   coverage: {},         // framework -> clause -> { coverage, requirements, gaps, exceptions }
   requirements: {},     // "std-x#1.1" -> { standard, ref, text, frameworks, gaps, exceptions }
   publish: { destinations: {}, defaults: {} },

@@ -17,6 +17,7 @@ This project follows [semantic versioning](https://semver.org).
 - **Breaking: schema 4.** A requirement's `evidence:` is now a list of catalog ids, `evidence: [access-review]`, in place of inline entries. `kilagen update content` moves every inline entry to the catalog and its `collected:` date to the state file; identical entries become one. An id is made from the entry's name, so one that comes out dated is reported and has to be renamed by hand before `kilagen check` passes.
 - `kilagen check evidence` reports by evidence: one that has gone stale is one line, with the requirements that use it. It also lists evidence no requirement uses and evidence with no owner, and its report is laid out as a title, the totals and one list per finding.
 - `kilagen update evidence` runs each collector once per evidence and writes only `program/model/evidence-state.yml`; standards and the catalog are never rewritten. A collector that returns another link than the catalog's is reported, not applied.
+- The dashboard reads evidence from the catalog: a requirement shows the evidence's id and owner beside its name, and the name links to where the evidence is kept.
 
 ## 0.1.0 - 2026-09-21
 

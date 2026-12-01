@@ -2,7 +2,7 @@ import { mk, mkEmpty, formatRoles } from '../dom.js';
 import { state, docById, isOpenGap, isLiveException } from '../state.js';
 import { go, setActiveView, setBread, mainEl, hideRightPanel } from '../nav.js';
 import { fwLabel, BINDING_NOTE, today } from '../constants.js';
-import { provenTally } from '../evidence.js';
+import { evidenceOf, provenTally } from '../evidence.js';
 import { mkRecord, mkRecordHead, mkRecordRow, mkEvidenceEntry } from '../requirement.js';
 
 /* The audit pack: one framework, one page, printable.
@@ -101,7 +101,7 @@ function requirementBlock(container, ref) {
     record.appendChild(mkRecordRow('Demonstrated by', String(how).trim(), 'req-row-prose'));
   }
 
-  const evidence = (requirement && requirement.evidence) || [];
+  const evidence = evidenceOf(requirement);
   if (!evidence.length) {
     /* Said out loud rather than left blank. A requirement with nothing
        attached and a requirement nobody rendered look identical when the

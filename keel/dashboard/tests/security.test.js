@@ -431,7 +431,7 @@ describeUrls('no view renders a link to a scheme the guard refuses', () => {
       'standards/std-x.md': {
         path: 'standards/std-x.md', id: 'std-x', type: 'standard', title: 'Standard X',
         status: 'active', owner: 'role-o', source_of_truth: HOSTILE,
-        requirements: [{ ref: '1.1', text: 'One', evidence: [{ name: 'A', url: HOSTILE, collected: '2026-01-01' }] }],
+        requirements: [{ ref: '1.1', text: 'One', evidence: ['a'] }],
       },
       'risks/rsk-x.md': {
         path: 'risks/rsk-x.md', id: 'rsk-x', type: 'risk', title: 'Risk X',
@@ -452,7 +452,9 @@ describeUrls('no view renders a link to a scheme the guard refuses', () => {
               { name: 'risk', prefix: 'rsk', folder: 'risks', dated: false },
               { name: 'gap', prefix: 'gap', folder: 'gaps', dated: true },
               { name: 'vendor', prefix: 'vnd', folder: 'vendors', dated: false }],
-      model: { domains: [], capabilities: [], systems: [], risk_taxonomy: {} },
+      model: { domains: [], capabilities: [], systems: [], risk_taxonomy: {},
+               evidence: [{ id: 'a', name: 'A', url: HOSTILE }],
+               evidence_state: { a: { collected: '2026-01-01' } } },
       coverage: { pci_dss: { 1: { coverage: 'mapped', requirements: ['std-x#1.1'], gaps: [], exceptions: [] } } },
       requirements: { 'std-x#1.1': { standard: 'std-x', ref: '1.1', text: 'One', gaps: [], exceptions: [] } },
       publish: { destinations: {}, defaults: {} }, schedule: [], frameworkAdrs: [],

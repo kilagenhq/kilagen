@@ -8,6 +8,11 @@ import { FRESHNESS_DAYS, today } from './constants.js';
  * that entitlements are certified. So everything here walks standards ->
  * requirements -> evidence, and a row is always the three of them together.
  *
+ * A requirement holds only ids. What an evidence is — its name, where it is
+ * kept, how often it is renewed — is declared once, in the catalog, and the
+ * day it was last collected is in the state beside it. `evidenceOf` is the
+ * one place the three are put back together, so no view ever sees an id.
+ *
  * The rules that decide whether a piece of evidence still proves anything are
  * the ones `kilagen check evidence` applies, restated once in this module so
  * the page and the check cannot disagree: an artefact with no `collected` date
@@ -72,6 +77,33 @@ export function evidenceState(item, when) {
   return days <= DUE_SOON_DAYS ? 'due-soon' : 'fresh';
 }
 
+/* The evidence a requirement points at, as whole entries.
+ *
+ * An id the catalog does not declare yields nothing. `check refs` fails on
+ * it; here it must not make a requirement look proven by a typo, which is the
+ * rule `check evidence` applies too.
+ */
+export function evidenceOf(requirement) {
+  const ids = (requirement && requirement.evidence) || [];
+  if (!Array.isArray(ids) || !ids.length) return [];
+  const model = state.model || {};
+  const found = model.evidence_state || {};
+  const byId = {};
+  (model.evidence || []).forEach(function(entry) {
+    if (entry && typeof entry.id === 'string') byId[entry.id] = entry;
+  });
+  const items = [];
+  ids.forEach(function(id) {
+    const entry = typeof id === 'string' ? byId[id] : null;
+    if (!entry) return;
+    const item = Object.assign({}, entry);
+    const seen = found[id];
+    if (seen && seen.collected) item.collected = seen.collected;
+    items.push(item);
+  });
+  return items;
+}
+
 function standards() {
   return Object.keys(state.fmCache)
     .map(function(path) { return state.fmCache[path]; })
@@ -87,7 +119,7 @@ export function requirementRows(when) {
   standards().forEach(function(fm) {
     (fm.requirements || []).forEach(function(req) {
       if (!req) return;
-      const evidence = (req.evidence || []).map(function(item) {
+      const evidence = evidenceOf(req).map(function(item) {
         return { item: item, state: evidenceState(item, when), expires: expiresOn(item) };
       });
       rows.push({
@@ -215,7 +247,7 @@ export function provenTally(keys) {
     const standard = entry && docById(entry.standard);
     const requirement = standard && (standard.requirements || [])
       .find(function(r) { return entry.ref && String(r.ref) === String(entry.ref); });
-    const evidence = (requirement && requirement.evidence) || [];
+    const evidence = evidenceOf(requirement);
     if (!evidence.length) return;
     attached += 1;
     if (evidence.some(function(item) {

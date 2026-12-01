@@ -11,7 +11,7 @@ import { resolve } from 'node:path';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { state } from '../modules/state.js';
 import {
-  evidenceState, expiresOn, evidenceStateInfo, proofRows, evidenceRows,
+  evidenceState, expiresOn, evidenceStateInfo, evidenceOf, proofRows, evidenceRows,
   evidenceSummary, collectorRows, requirementRowsOf, DUE_SOON_DAYS,
 } from '../modules/evidence.js';
 
@@ -24,11 +24,17 @@ function standard(requirements) {
   };
 }
 
-function load(documents) {
+/* Documents, then the catalog their requirements point into, then the day
+   each entry of it was last collected. */
+function load(documents, catalog, collected) {
   state.fmCache = {};
   state.idToPath = {};
   state.allDocs = [];
   state.collectors = {};
+  state.model = {
+    domains: [], capabilities: [], systems: [], risk_taxonomy: {},
+    evidence: catalog || [], evidence_state: collected || {},
+  };
   documents.forEach((fm) => {
     state.fmCache[fm.path] = fm;
     state.idToPath[fm.id] = fm.path;
@@ -94,15 +100,18 @@ describe('when a piece of evidence stops proving anything', () => {
 describe('what the program can and cannot prove', () => {
   beforeEach(() => {
     load([standard([
-      { ref: '1.1', text: 'One', how_demonstrated: 'An export.',
-        evidence: [{ name: 'Export', url: 'https://example.com/a.csv', collected: '2026-09-01', freshness: 'quarterly', collector: 'manual' }] },
+      { ref: '1.1', text: 'One', how_demonstrated: 'An export.', evidence: ['export'] },
       { ref: '1.2', text: 'Two' },
-      { ref: '1.3', text: 'Three',
-        evidence: [
-          { name: 'One', url: 'https://example.com/b.csv', collected: '2026-09-01', freshness: 'quarterly' },
-          { name: 'Two', url: 'https://example.com/c.csv', collected: '2020-01-01', freshness: 'annually' },
-        ] },
-    ])]);
+      { ref: '1.3', text: 'Three', evidence: ['one', 'two'] },
+    ])], [
+      { id: 'export', name: 'Export', url: 'https://example.com/export', freshness: 'quarterly', collector: 'manual' },
+      { id: 'one', name: 'One', url: 'https://example.com/one', freshness: 'quarterly' },
+      { id: 'two', name: 'Two', url: 'https://example.com/two', freshness: 'annually' },
+    ], {
+      export: { collected: '2026-09-01' },
+      one: { collected: '2026-09-01' },
+      two: { collected: '2020-01-01' },
+    });
   });
 
   it('gives a requirement with nothing attached a row of its own', () => {
@@ -141,14 +150,69 @@ describe('what the program can and cannot prove', () => {
   });
 });
 
+describe('evidence declared once and pointed at by id', () => {
+  const CATALOG = [
+    { id: 'access-review', name: 'Quarterly user access review', freshness: 'quarterly',
+      owner: 'role-it-manager', collector: 'manual', url: 'https://example.com/access-review' },
+    { id: 'pentest-report', name: 'Annual penetration test', freshness: 'annually' },
+  ];
+
+  beforeEach(() => {
+    load([standard([
+      { ref: '1.1', text: 'One', evidence: ['access-review'] },
+      { ref: '1.2', text: 'Two', evidence: ['access-review', 'pentest-report'] },
+      { ref: '1.3', text: 'Three', evidence: ['no-such-thing'] },
+      { ref: '1.4', text: 'Four' },
+    ])], CATALOG, { 'access-review': { collected: '2026-09-01' } });
+  });
+
+  it('puts the declaration and the date back together', () => {
+    expect(evidenceOf({ evidence: ['access-review'] })).toEqual([{
+      id: 'access-review', name: 'Quarterly user access review', freshness: 'quarterly',
+      owner: 'role-it-manager', collector: 'manual', url: 'https://example.com/access-review',
+      collected: '2026-09-01',
+    }]);
+  });
+
+  it('shows two requirements the same thing when they share an entry', () => {
+    const rows = evidenceRows(TODAY).filter((r) => r.item.id === 'access-review');
+    expect(rows.map((r) => r.req.ref)).toEqual(['1.1', '1.2']);
+    expect(rows[0].item).toEqual(rows[1].item);
+    expect(rows[0].state).toBe(rows[1].state);
+  });
+
+  it('calls declared evidence with no date undated, not missing', () => {
+    const row = evidenceRows(TODAY).find((r) => r.item.id === 'pentest-report');
+    expect(row.state).toBe('undated');
+  });
+
+  it('does not let an id the catalog does not declare prove anything', () => {
+    expect(evidenceOf({ evidence: ['no-such-thing'] })).toEqual([]);
+    const unproven = proofRows(TODAY).filter((r) => r.state === 'unproven').map((r) => r.req.ref);
+    expect(unproven).toEqual(['1.3', '1.4']);
+  });
+
+  it('never hands a view the catalog entry itself to scribble on', () => {
+    evidenceOf({ evidence: ['access-review'] })[0].name = 'changed';
+    expect(CATALOG[0].name).toBe('Quarterly user access review');
+  });
+
+  it('reads a registry with no catalog as a program with no evidence', () => {
+    state.model = { domains: [], capabilities: [], systems: [], risk_taxonomy: {} };
+    expect(evidenceOf({ evidence: ['access-review'] })).toEqual([]);
+    expect(evidenceSummary(TODAY).proven).toBe(0);
+  });
+});
+
 describe('the collectors a program can run', () => {
   beforeEach(() => {
     load([standard([
-      { ref: '1.1', text: 'One',
-        evidence: [{ name: 'A', url: 'https://example.com/a.csv', collected: '2026-09-01', collector: 'manual' }] },
-      { ref: '1.2', text: 'Two',
-        evidence: [{ name: 'B', url: 'https://example.com/b.csv', collected: '2026-09-01', collector: 'nowhere' }] },
-    ])]);
+      { ref: '1.1', text: 'One', evidence: ['a'] },
+      { ref: '1.2', text: 'Two', evidence: ['b'] },
+    ])], [
+      { id: 'a', name: 'A', url: 'https://example.com/a', collector: 'manual' },
+      { id: 'b', name: 'B', url: 'https://example.com/b', collector: 'nowhere' },
+    ], { a: { collected: '2026-09-01' }, b: { collected: '2026-09-01' } });
     state.collectors = {
       manual: { source: 'framework', path: 'keel/collectors/manual.py', summary: 'A person did it.', template: false },
       spare: { source: 'program', path: 'collectors/spare.py', summary: 'Nothing names it yet.', template: false },
