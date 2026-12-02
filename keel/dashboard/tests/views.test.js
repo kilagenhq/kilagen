@@ -895,12 +895,25 @@ describe('Document', () => {
     expect(errors).toEqual([]);
   });
 
+  it('leaves the text before the first heading in view, not inside the closed History', async () => {
+    const { navigateDoc } = await import('../modules/views/doc.js');
+    state.bodyCache['policies/pol-info-sec.md'] = '# Information Security\n\nIntro prose.\n\n## Purpose\n\nWhy it exists.';
+    navigateDoc('policies/pol-info-sec.md');
+    const intro = [...document.querySelectorAll('#main .doc-body p')].find((p) => p.textContent === 'Intro prose.');
+    expect(intro.closest('[hidden]')).toBeNull();
+    expect(document.querySelector('#main .doc-history').closest('[hidden]')).not.toBeNull();
+  });
+
   it('makes History collapsible even in a body with no sections of its own', async () => {
     const { navigateDoc } = await import('../modules/views/doc.js');
     state.bodyCache['policies/pol-info-sec.md'] = 'Some text, and no headings at all.';
     navigateDoc('policies/pol-info-sec.md');
     const head = document.querySelector('#main .doc-history-head');
     expect(head.getAttribute('aria-expanded')).toBe('false');
+    // The text is not History's: it stays in view while History is closed.
+    const text = [...document.querySelectorAll('#main .doc-body p')]
+      .find((p) => p.textContent.includes('no headings at all'));
+    expect(text.closest('[hidden]')).toBeNull();
     head.click();
     expect(head.getAttribute('aria-expanded')).toBe('true');
   });

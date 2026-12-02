@@ -52,7 +52,7 @@ export function renderDocBody(container, path, title, opts) {
     requirementsSection(fm, opts || {}).forEach(function(el) { node.appendChild(el); });
     objectivesSection(fm).forEach(function(el) { node.appendChild(el); });
     card.appendChild(node);
-    makeCollapsible(node, card, history ? { closed: history[0] } : null);
+    makeCollapsible(node, card, history ? { closed: history[0], closedTakes: history.slice(1) } : null);
   }
 
   if (typeof state.bodyCache[path] === 'string') {

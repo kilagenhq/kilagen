@@ -280,10 +280,13 @@ export function makeCollapsible(body, container, opts) {
     /* A `###` folds inside its `##`, not beside it: an h2 gathers everything
        up to the next h2, its h3s included, and each h3 then gathers what is
        under it inside that section. The section held closed (History) takes
-       only its own content, so a body that opens on an h3 is not swallowed. */
+       only the nodes it brought (`closedTakes`): the body's opening text and
+       a body that opens on an h3 stay outside it, in view. */
     const stop = heading.tagName === 'H2' && heading !== options.closed ? /^H[12]$/ : /^H[123]$/;
+    const own = heading === options.closed && options.closedTakes ? options.closedTakes : null;
     let node = heading.nextSibling;
-    while (node && !(node.nodeType === 1 && stop.test(node.tagName))) {
+    while (node && !(node.nodeType === 1 && stop.test(node.tagName))
+           && (!own || own.indexOf(node) !== -1)) {
       const next = node.nextSibling;
       section.appendChild(node);
       node = next;
