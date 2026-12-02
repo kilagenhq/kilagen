@@ -1,5 +1,5 @@
 import { mk, mkClickable } from './dom.js';
-import { docById } from './state.js';
+import { docById, state } from './state.js';
 import { go } from './nav.js';
 
 /* Ways to point at a document.
@@ -24,6 +24,29 @@ export function idLink(id) {
     el.title = 'No document with this id';
   }
   return el;
+}
+
+/* An objective of a policy, `pol-x#3`: the reference as written, going to
+   the policy, with the objective's text on hover. One that does not resolve
+   says so, like an id. */
+export function objectiveLink(key) {
+  const objective = state.objectives && state.objectives[key];
+  const fm = docById(String(key).split('#')[0]);
+  const el = mk('span', 'id-link objective-link', String(key));
+  if (fm && objective) {
+    el.title = (fm.title || fm.id) + ' \u2014 ' + String(objective.text || '');
+    mkClickable(el, function(e) { go('doc/' + fm.path, e); });
+  } else {
+    el.classList.add('id-link-missing');
+    el.title = 'No policy objective with this reference';
+  }
+  return el;
+}
+
+/* `implements`, written as one reference or a list of them, as a list. */
+export function implementsOf(value) {
+  if (typeof value === 'string') return [value];
+  return Array.isArray(value) ? value.filter(function(v) { return typeof v === 'string'; }) : [];
 }
 
 /* A pill, optionally one that goes somewhere. */

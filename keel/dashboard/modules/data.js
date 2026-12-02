@@ -65,6 +65,7 @@ export function loadRegistry() {
 
     if (reg.coverage) state.coverage = reg.coverage;
     if (reg.requirements) state.requirements = reg.requirements;
+    if (reg.objectives && typeof reg.objectives === 'object') state.objectives = reg.objectives;
     if (reg.publish) state.publish = reg.publish;
     if (Array.isArray(reg.schedule)) state.schedule = reg.schedule;
     if (Array.isArray(reg.framework_adrs)) state.frameworkAdrs = reg.framework_adrs;

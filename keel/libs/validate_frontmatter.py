@@ -127,6 +127,9 @@ def _message(error, fm: dict | None = None) -> str:
             return (", ".join(f"'{n}'" for n in names) + " is not allowed on a heading — an entry "
                     "with a title and no text groups the requirements under it, and carries no "
                     "text, frameworks, evidence or how_demonstrated")
+        if "else" in [str(p) for p in error.schema_path] and "requirements" in [str(p) for p in error.path]:
+            return ("'implements' is not allowed on a requirement — a standard implements a "
+                    "policy objective as a whole, or through one of its headings")
         return "this field is not allowed here"
     if (error.validator == "required" and "'text'" in error.message
             and "requirements" in [str(p) for p in error.path]):

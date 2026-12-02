@@ -50,6 +50,10 @@ and who uses it is the estate's truth, not this repository's.
 `<standard-id>#<ref>`. Framework clauses map to it; gaps and exceptions are
 filed against it. Its text is markdown, so a list inside it stays a list.
 
+**Objective.** A numbered statement of intent in a policy's `objectives`,
+addressable as `<policy-id>#<ref>`. A standard implements it with
+`implements:`, as a whole or through one of its headings.
+
 **Heading.** An entry of a standard's `requirements` with a `title` and no
 `text`: the title over the requirements numbered under it. Not a requirement:
 nothing maps to it, proves it or is filed against it.

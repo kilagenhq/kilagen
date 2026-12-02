@@ -20,6 +20,8 @@ it names actually exists:
      ``history`` entry) resolves to a role document.
   5. A gap's or an exception's ``requirement:`` resolves to a requirement that
      really exists inside that standard.
+     A standard's or a heading's ``implements`` resolves to an objective of
+     a policy, and no policy numbers an objective twice.
   6. Every ``publish:`` value names a destination declared in ``publish.yml``,
      and every default is keyed by a real document type.
   7. Write-once dates are ordered, and no document closes before it opened.
@@ -46,6 +48,8 @@ from .keel_lib import (
     load_publish,
     model_ids,
     heading_above,
+    implements_of,
+    objective_index,
     periods_in_id,
     requirement_index,
     reset_warnings,
@@ -117,6 +121,43 @@ def check_scopes(documents: list[dict], model: dict) -> list[str]:
                 errors.append(
                     f"  {where}: scope '{scope}' contradicts its heading {heading['ref']}, "
                     f"which covers it with '{heading['scope']}'")
+    return errors
+
+
+def check_objectives(documents: list[dict]) -> list[str]:
+    """A policy numbers its objectives once, and every ``implements`` resolves to one."""
+    errors: list[str] = []
+    for doc in documents:
+        if doc.get("type") != "policy":
+            continue
+        seen: set[str] = set()
+        for obj in doc.get("objectives") or []:
+            ref = str(obj.get("ref")) if isinstance(obj, dict) else None
+            if ref in seen:
+                errors.append(f"  {doc['path']}: objective {ref} is numbered twice")
+            seen.add(ref)
+    objectives = objective_index(documents)
+    by_id = {d.get("id"): d for d in documents}
+    for doc in documents:
+        if doc.get("type") != "standard":
+            continue
+        where = [("", doc.get("implements"))]
+        where += [(f" heading {e['ref']}", e.get("implements"))
+                  for e in doc.get("requirements") or []
+                  if isinstance(e, dict) and "ref" in e and e.get("implements")]
+        for label, value in where:
+            for target in implements_of(value):
+                if target in objectives:
+                    continue
+                policy_id = target.split("#", 1)[0]
+                policy = by_id.get(policy_id)
+                if policy is None:
+                    why = f"there is no document '{policy_id}'"
+                elif policy.get("type") != "policy":
+                    why = f"'{policy_id}' is a {policy.get('type')}, not a policy"
+                else:
+                    why = f"'{policy_id}' has no objective {target.split('#', 1)[1]}"
+                errors.append(f"  {doc['path']}:{label} implements '{target}', but {why}")
     return errors
 
 
@@ -515,6 +556,7 @@ def main() -> int:
         ("Document relations", check_relations(documents)),
         ("Role references", check_roles(documents)),
         ("Requirement references", check_requirements(documents)),
+        ("Policy objectives", check_objectives(documents)),
         ("Publishing contract", check_publishing(documents, publish)),
         ("Date ordering", check_dates(documents)),
         ("Revision history", check_history(documents)),

@@ -3,6 +3,7 @@ import { safeUrl } from './security.js';
 import { fwLabel } from './constants.js';
 import { renderReqText } from './parsers.js';
 import { scopeById } from './state.js';
+import { objectiveLink, implementsOf } from './doclink.js';
 import { evidenceState, evidenceStateInfo, expiresOn } from './evidence.js';
 
 /* One requirement, laid out as the record it is.
@@ -150,6 +151,16 @@ export function mkRecordHead(ref, key, text, badges) {
 
 export function mkRecord() { return mk('div', 'req-record'); }
 
+/* The policy objectives a heading implements, each going to its policy. */
+export function mkImplementsTag(value) {
+  const keys = implementsOf(value);
+  if (!keys.length) return null;
+  const tag = mk('span', 'req-implements');
+  tag.appendChild(mk('span', 'req-implements-label', 'Implements'));
+  keys.forEach(function(key) { tag.appendChild(objectiveLink(key)); });
+  return tag;
+}
+
 /* Where a requirement applies, when not everywhere. A word, not a colour: it
    is printed too, and a requirement that binds only the cardholder data
    environment must not read as binding the whole company. */
@@ -170,6 +181,8 @@ export function mkReqHeading(req) {
   head.appendChild(mk('span', 'req-heading-title', String(req.title || '')));
   const scope = mkScopeTag(req.scope);
   if (scope) head.appendChild(scope);
+  const impl = mkImplementsTag(req.implements);
+  if (impl) head.appendChild(impl);
   return head;
 }
 

@@ -177,6 +177,10 @@
             "type": "string",
             "pattern": "^[a-z][a-z0-9-]*$",
             "description": "Where this requirement applies, when not everywhere: an id from program/model/scopes.yml (e.g. cde). On a heading it covers every entry numbered under it, which may not declare a different one."
+          },
+          "implements": {
+            "$ref": "#/$defs/implements_field",
+            "description": "On a heading only: the policy objectives the requirements under it implement."
           }
         },
         "required": [
@@ -199,7 +203,10 @@
         "else": {
           "required": [
             "text"
-          ]
+          ],
+          "properties": {
+            "implements": false
+          }
         }
       }
     },
@@ -410,6 +417,51 @@
         ],
         "additionalProperties": false
       }
+    },
+    "objective_ref": {
+      "type": "string",
+      "pattern": "^pol-[a-z0-9][a-z0-9-]*#[0-9]+(\\.[0-9]+)*$",
+      "description": "An objective inside a policy, as <policy-id>#<ref> (e.g. pol-acceptable-use#3)"
+    },
+    "implements_field": {
+      "description": "The policy objectives this standard, or this heading of it, implements. One reference or a list of them.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/objective_ref"
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/objective_ref"
+          }
+        }
+      ]
+    },
+    "objectives_array": {
+      "type": "array",
+      "minItems": 1,
+      "description": "The policy's numbered objectives: what it intends, one statement each. A standard implements one with `implements: <policy-id>#<ref>`, on the whole standard or on one of its headings.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "pattern": "^[0-9]+(\\.[0-9]+)*$"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The objective, in one statement. Drawn as markdown."
+          }
+        },
+        "required": [
+          "ref",
+          "text"
+        ],
+        "additionalProperties": false
+      }
     }
   },
   "allOf": [
@@ -431,6 +483,9 @@
         },
         "approved_by": {
           "$ref": "#/$defs/role_ref_array"
+        },
+        "objectives": {
+          "$ref": "#/$defs/objectives_array"
         }
       },
       "required": [
@@ -461,6 +516,9 @@
         },
         "approved_by": {
           "$ref": "#/$defs/role_ref_array"
+        },
+        "implements": {
+          "$ref": "#/$defs/implements_field"
         }
       },
       "required": [

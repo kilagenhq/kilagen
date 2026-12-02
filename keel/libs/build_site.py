@@ -145,6 +145,7 @@ def build_registry_json(config: dict, documents: list[dict], model: dict, publis
     ``types`` travels with it so the dashboard renders the type registry rather
     than keeping a second copy of it that can drift.
     """
+    implemented_by = keel_lib.implementations(documents)
     registry = {
         "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         # False when `kilagen build site` skipped the validators. The dashboard
@@ -159,6 +160,10 @@ def build_registry_json(config: dict, documents: list[dict], model: dict, publis
         "publish": publish,
         "coverage": coverage,
         "requirements": requirements,
+        # Each policy objective with what implements it, resolved once here:
+        # the policy page reads it, and a reader never walks the numbering.
+        "objectives": {key: {**value, "implemented_by": implemented_by[key]}
+                       for key, value in keel_lib.objective_index(documents).items()},
         # The structure and prose of each framework, kept apart from coverage
         # on purpose: a group, a colour or a description must never be able to
         # influence what coverage computes.

@@ -707,6 +707,58 @@ def scopes_of(doc: dict) -> dict[str, str]:
     return out
 
 
+def implements_of(value) -> list[str]:
+    """``implements`` as a list, whether it was written as one reference or several."""
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, list):
+        return [v for v in value if isinstance(v, str)]
+    return []
+
+
+def objective_index(documents: list[dict]) -> dict[str, dict]:
+    """Every objective of every policy, keyed ``pol-id#ref``, in document order."""
+    index: dict[str, dict] = {}
+    for doc in documents:
+        if doc.get("type") != "policy":
+            continue
+        for obj in doc.get("objectives") or []:
+            if isinstance(obj, dict) and "ref" in obj:
+                index[f"{doc.get('id', '')}#{obj['ref']}"] = {
+                    "policy": doc.get("id", ""), "ref": str(obj["ref"]),
+                    "text": obj.get("text", "")}
+    return index
+
+
+def implementations(documents: list[dict]) -> dict[str, list[dict]]:
+    """Who implements each objective: ``{pol-id#ref: [{standard, heading, requirements}]}``.
+
+    ``heading`` is the ref of the heading that carries ``implements``, or None
+    when the whole standard does; ``requirements`` are the keys of what it
+    brings: the requirements numbered under that heading, or all of them.
+    Every objective is present, with an empty list when nobody implements it.
+    """
+    out: dict[str, list[dict]] = {key: [] for key in objective_index(documents)}
+    for doc in documents:
+        if doc.get("type") != "standard":
+            continue
+        std_id = str(doc.get("id", ""))
+        reqs = [r for r in requirements_of(doc) if "ref" in r]
+        sources = [(None, implements_of(doc.get("implements")))]
+        sources += [(str(e["ref"]), implements_of(e.get("implements")))
+                    for e in doc.get("requirements") or []
+                    if is_heading(e) and "ref" in e and e.get("implements")]
+        for heading, targets in sources:
+            under = [r for r in reqs
+                     if heading is None or str(r["ref"]).startswith(heading + ".")]
+            for target in targets:
+                if target in out:
+                    out[target].append({
+                        "standard": std_id, "heading": heading,
+                        "requirements": [f"{std_id}#{r['ref']}" for r in under]})
+    return out
+
+
 def requirement_index(documents: list[dict]) -> dict[str, dict]:
     """Index every requirement inside every standard, keyed ``std-id#ref``.
 

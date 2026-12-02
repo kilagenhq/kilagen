@@ -106,9 +106,35 @@ PCI DSS clause 8            (from the shipped vocabulary, in scope via program/c
     → and by exc-legacy-batch-account          (somebody did, until 2026-12-31)
 ```
 
+Above the requirement, the policy it serves. A policy numbers its objectives,
+and a standard says which one it implements, as a whole or through one of its
+headings:
+
+```yaml
+# pol-acceptable-use
+objectives:
+  - ref: "3"
+    text: Data and equipment on the corporate systems belong to the company.
+
+# std-acceptable-use
+requirements:
+  - ref: "3"
+    title: General Use and Ownership
+    implements: pol-acceptable-use#3
+```
+
+```
+pol-acceptable-use objective 3
+  ← implemented by std-acceptable-use, heading 3 (the requirements numbered 3.x)
+```
+
+The policy's page lists, under each objective, the standards that implement it
+with their number of requirements, how many have evidence, and the gaps still
+open against them; an objective nothing implements says so.
+
 Every arrow in that chain is checked. A clause that is not in the vocabulary, a
 framework that is not in `config.yml`, a requirement reference that resolves to
-nothing — each fails `kilagen check`.
+nothing, an `implements` that names no objective — each fails `kilagen check`.
 
 ## Requirement, gap, exception
 

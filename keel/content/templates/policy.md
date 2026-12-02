@@ -16,6 +16,9 @@ approved_by: [role-replace-me]
 #     approved_by: [role-replace-me]
 last_reviewed: 2026-01-01
 next_review: 2027-01-01
+# objectives:                # what this policy intends, numbered; a standard implements one with `implements:`
+#   - ref: "1"
+#     text: REPLACE ME — one statement of intent.
 domains: []                  # ids from program/model/domains.yml — a document may declare several
 capabilities: []             # ids from program/model/capabilities.yml
 systems: []                  # ids from program/model/systems.yml

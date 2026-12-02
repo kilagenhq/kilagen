@@ -3,7 +3,8 @@ export const state = window.__keelState = {
   types: [],            // the type registry, as shipped in registry.json
   model: { domains: [], capabilities: [], systems: [], scopes: [], evidence: [], evidence_state: {}, risk_taxonomy: {} },
   coverage: {},         // framework -> clause -> { coverage, requirements, gaps, exceptions }
-  requirements: {},     // "std-x#1.1" -> { standard, ref, text, frameworks, gaps, exceptions }
+  requirements: {},     // "std-x#1.1" -> { standard, ref, text, frameworks, scope, gaps, exceptions }
+  objectives: {},       // "pol-x#3" -> { policy, ref, text, implemented_by: [{ standard, heading, requirements }] }
   publish: { destinations: {}, defaults: {} },
   schedule: [],
   frameworkAdrs: [],   // the framework's own ADRs, indexed by the build

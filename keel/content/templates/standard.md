@@ -20,6 +20,7 @@ requirements:                # the requirements themselves — text and mappings
   - ref: "1"                 # a heading: a title and no text, over the requirements numbered under it
     title: REPLACE ME
     # scope: replace-me      # optional, an id from program/model/scopes.yml; covers everything under 1
+    # implements: pol-replace-me#1   # optional: the policy objective the requirements under 1 implement
   - ref: "1.1"
     text: |                  # a literal block, so a list inside stays a list
       REPLACE ME — one enforceable sentence. This is what a gap or an exception
@@ -28,6 +29,7 @@ requirements:                # the requirements themselves — text and mappings
     evidence: []             # the proof itself: ids from program/model/evidence.yml, never a committed file
     frameworks:              # optional; omit for an internal requirement
       replace_me: ["REPLACE-ME"]
+# implements: pol-replace-me#1   # optional: the policy objective(s) this whole standard implements
 domains: []                  # ids from program/model/domains.yml — a document may declare several
 capabilities: []             # ids from program/model/capabilities.yml
 systems: []                  # ids from program/model/systems.yml

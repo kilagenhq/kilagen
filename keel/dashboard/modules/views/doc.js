@@ -3,7 +3,7 @@ import { state, isLiveException, supersededBy, statusOf } from '../state.js';
 import { go, setActiveView, setBread, mainEl, rightEl, showRightPanel } from '../nav.js';
 import { safeUrl } from '../security.js';
 import { renderConnections } from '../connections.js';
-import { idLink } from '../doclink.js';
+import { idLink, objectiveLink, implementsOf } from '../doclink.js';
 import { renderStandardTabs } from './standard.js';
 import { renderDocBody } from '../docbody.js';
 import { renderReqText } from '../parsers.js';
@@ -35,6 +35,26 @@ function relatedSection(container, title, ids) {
     block.appendChild(mk('div', 'related-group-label', typePlural(type)));
     groups[type].forEach(function(id) { block.appendChild(idLink(id)); });
     container.appendChild(block);
+  });
+}
+
+/* What policy objectives a standard implements: as a whole, and through its
+   headings. The typed link between a policy and its standards, which
+   `related` never was. */
+function implementsSection(container, fm) {
+  if (fm.type !== 'standard') return;
+  const rows = implementsOf(fm.implements).map(function(key) { return { key: key, heading: null }; });
+  (fm.requirements || []).forEach(function(entry) {
+    if (!entry || !entry.title || entry.text) return;
+    implementsOf(entry.implements).forEach(function(key) { rows.push({ key: key, heading: entry }); });
+  });
+  if (!rows.length) return;
+  container.appendChild(mk('h2', '', 'Implements'));
+  rows.forEach(function(row) {
+    const line = mk('div', 'implements-row');
+    line.appendChild(objectiveLink(row.key));
+    if (row.heading) line.appendChild(mk('span', 'implements-via', 'through ' + row.heading.ref + ' ' + row.heading.title));
+    container.appendChild(line);
   });
 }
 
@@ -307,6 +327,7 @@ export function navigateDoc(path) {
   pillSection('Compensating controls', fm.compensating_controls);
   certificationSection(fm.certifications);
 
+  implementsSection(rightEl, fm);
   relatedSection(rightEl, 'Related', fm.related);
   relatedSection(rightEl, 'Supersedes', fm.supersedes);
   publishBlock(rightEl, fm);

@@ -1,8 +1,8 @@
 import { mk, mkClickable, makeCollapsible, dropRepeatedTitle } from './dom.js';
 import { state } from './state.js';
 import { renderMd, safeHtmlNode, renderReqText } from './parsers.js';
-import { isHeading } from './state.js';
-import { mkScopeTag } from './requirement.js';
+import { isHeading, docById } from './state.js';
+import { mkScopeTag, mkImplementsTag } from './requirement.js';
 import { safeFetch, hookLinks, safeUrl } from './security.js';
 import { go } from './nav.js';
 import { idLink } from './doclink.js';
@@ -48,6 +48,7 @@ export function renderDocBody(container, path, title, opts) {
     const history = historySection(fm);
     if (history) prependSection(node, history);
     requirementsSection(fm, opts || {}).forEach(function(el) { node.appendChild(el); });
+    objectivesSection(fm).forEach(function(el) { node.appendChild(el); });
     card.appendChild(node);
     makeCollapsible(node, card, history ? { closed: history[0] } : null);
   }
@@ -167,6 +168,8 @@ export function requirementsSection(fm, opts) {
       h.appendChild(document.createTextNode(' ' + String(req.title || '')));
       const headingScope = mkScopeTag(req.scope);
       if (headingScope) h.appendChild(headingScope);
+      const headingImpl = mkImplementsTag(req.implements);
+      if (headingImpl) h.appendChild(headingImpl);
       out.push(h);
       return;
     }
@@ -187,4 +190,74 @@ export function requirementsSection(fm, opts) {
     out.push(row);
   });
   return out;
+}
+
+/* ===== A policy's objectives, and who implements them =====
+ *
+ * The policy states what it intends, numbered; a standard implements an
+ * objective as a whole or through one of its headings. Each objective lists
+ * what answers it, with enough to judge how much — requirements, how many of
+ * them have evidence, the gaps still open — and an objective nothing answers
+ * says so, because that is the finding.
+ */
+export function objectivesSection(fm) {
+  if (!fm || fm.type !== 'policy' || !Array.isArray(fm.objectives)) return [];
+  const entries = fm.objectives.filter(function(o) { return o && typeof o === 'object'; });
+  if (!entries.length) return [];
+  const out = [mk('h2', 'doc-objs-head', 'Objectives')];
+  entries.forEach(function(obj) {
+    const key = String(fm.id || '') + '#' + String(obj.ref || '');
+    const row = mk('div', 'doc-req doc-obj');
+    row.appendChild(mk('span', 'doc-req-ref', String(obj.ref || '')));
+    const text = renderReqText(obj.text, 'doc-req-text');
+    const by = ((state.objectives[key] || {}).implemented_by) || [];
+    const list = mk('div', 'doc-obj-impl');
+    if (!by.length) {
+      list.appendChild(mk('span', 'doc-obj-none', 'No standard implements this objective.'));
+    }
+    by.forEach(function(impl) { list.appendChild(implementerRow(impl)); });
+    text.appendChild(list);
+    row.appendChild(text);
+    out.push(row);
+  });
+  return out;
+}
+
+/* One standard, or one heading of it, and what it brings to the objective. */
+function implementerRow(impl) {
+  const std = docById(impl.standard);
+  const row = mk('div', 'doc-obj-std');
+  const name = mk('span', 'doc-obj-std-name',
+    (std && std.title ? std.title : impl.standard));
+  if (impl.heading) {
+    const heading = std && (std.requirements || []).find(function(r) {
+      return isHeading(r) && String(r.ref) === String(impl.heading);
+    });
+    name.textContent += ' \u2014 ' + impl.heading + (heading && heading.title ? ' ' + heading.title : '');
+  }
+  if (std) {
+    name.classList.add('clickable');
+    name.title = impl.standard + (impl.heading ? '#' + impl.heading : '');
+    mkClickable(name, function(e) { go('doc/' + std.path, e); });
+  } else {
+    name.classList.add('id-link-missing');
+  }
+  row.appendChild(name);
+  const keys = impl.requirements || [];
+  const catalog = {};
+  (state.model.evidence || []).forEach(function(ev) { if (ev && ev.id) catalog[ev.id] = true; });
+  const reqs = (std && std.requirements) || [];
+  const proven = keys.filter(function(key) {
+    const ref = String(key).split('#')[1];
+    const req = reqs.find(function(r) { return !isHeading(r) && String(r.ref) === ref; });
+    return req && (req.evidence || []).some(function(id) { return catalog[id]; });
+  }).length;
+  const gaps = keys.reduce(function(n, key) {
+    return n + (((state.requirements[key] || {}).gaps) || []).length;
+  }, 0);
+  const counts = keys.length + ' requirement' + (keys.length === 1 ? '' : 's')
+    + ' \u00b7 ' + proven + ' with evidence'
+    + ' \u00b7 ' + gaps + ' open gap' + (gaps === 1 ? '' : 's');
+  row.appendChild(mk('span', 'doc-obj-counts', counts));
+  return row;
 }

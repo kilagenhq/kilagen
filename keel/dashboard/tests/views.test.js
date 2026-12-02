@@ -62,6 +62,10 @@ const REGISTRY = {
     { path: 'roles/role-owner.md', id: 'role-owner', type: 'role', title: 'Owner', description: 'The accountable role.', status: 'active', owner: 'role-owner', last_reviewed: '2026-01-01', next_review: '2030-01-01' },
     { path: 'policies/pol-info-sec.md', id: 'pol-info-sec', type: 'policy', title: 'Information Security', description: 'Top-level principles.', status: 'active', owner: 'role-owner', domains: ['grc'], related: ['std-access-control'], last_reviewed: '2026-01-01', next_review: '2020-01-01',
       version: '1.1',
+      objectives: [
+        { ref: '1', text: 'Every account belongs to one person.' },
+        { ref: '2', text: 'Access to data is logged.' },
+      ],
       history: [
         { version: '1.1', date: '2026-12-02', change: 'Migrated to the repository. Wording unchanged.', approved_by: ['role-owner'] },
         { version: '1', date: '2026-01-29', change: 'Annual review.' },
@@ -69,7 +73,7 @@ const REGISTRY = {
       migrated_from: [{ url: 'https://docs.example.com/original-policy', date: '2026-12-02' }] },
     { path: 'standards/std-access-control.md', id: 'std-access-control', type: 'standard', title: 'Access Control', description: 'How access is granted.', status: 'active', owner: 'role-owner', domains: ['iam'], capabilities: ['iam.idp'], systems: ['okta'], last_reviewed: '2026-01-01', next_review: '2030-01-01', requirements: [
       /* A heading: it groups what follows and is counted, mapped and proven nowhere. */
-      { ref: '1', title: 'Accounts' },
+      { ref: '1', title: 'Accounts', implements: 'pol-info-sec#1' },
       { ref: '1.2', text: 'Every user has a unique account.', frameworks: { pci_dss: ['8'] },
         how_demonstrated: 'Quarterly export of every account from the identity provider.',
         evidence: ['account-inventory', 'account-inventory-archive'] },
@@ -89,6 +93,11 @@ const REGISTRY = {
       7: { coverage: 'unmapped', posture: 'not-assessed', requirements: [], gaps: [], exceptions: [] },
       8: { coverage: 'mapped', requirements: ['std-access-control#1.2'], gaps: ['gap-shared-accounts'], exceptions: ['exc-batch-account'] },
     },
+  },
+  objectives: {
+    'pol-info-sec#1': { policy: 'pol-info-sec', ref: '1', text: 'Every account belongs to one person.',
+      implemented_by: [{ standard: 'std-access-control', heading: '1', requirements: ['std-access-control#1.2', 'std-access-control#1.3'] }] },
+    'pol-info-sec#2': { policy: 'pol-info-sec', ref: '2', text: 'Access to data is logged.', implemented_by: [] },
   },
   requirements: {
     'std-access-control#1.2': { standard: 'std-access-control', ref: '1.2', text: 'Every user has a unique account.', frameworks: { pci_dss: ['8'] }, gaps: ['gap-shared-accounts'], exceptions: ['exc-batch-account'] },
@@ -134,7 +143,7 @@ beforeEach(async () => {
 
   Object.assign(state, {
     types: [], model: { domains: [], capabilities: [], systems: [], scopes: [], risk_taxonomy: {} }, coverage: {},
-    requirements: {}, publish: { destinations: {}, defaults: {} }, schedule: [],
+    requirements: {}, objectives: {}, publish: { destinations: {}, defaults: {} }, schedule: [],
     frameworkAdrs: [], frameworks: {}, tools: {}, collectors: {},
     fmCache: {}, idToPath: {}, allDocs: [], bodyCache: {},
     config: { name: 'Security Program', repo: '', organization: null, frameworks: [] },
@@ -824,7 +833,7 @@ describe('Document', () => {
     state.bodyCache['policies/pol-info-sec.md'] = '# Information Security\n\n## Purpose\n\nWhy it exists.\n\n## Scope\n\nWho it covers.';
     navigateDoc('policies/pol-info-sec.md');
     const heads = [...document.querySelectorAll('#main .doc-body .doc-section-head')];
-    expect(heads.map((h) => h.textContent)).toEqual(['History', 'Purpose', 'Scope']);
+    expect(heads.map((h) => h.textContent)).toEqual(['History', 'Purpose', 'Scope', 'Objectives']);
     // History is not what anybody came to read: it starts closed, and the
     // first section of the text is the one that opens.
     expect(heads[0].getAttribute('aria-expanded')).toBe('false');
@@ -847,6 +856,46 @@ describe('Document', () => {
     expect(head.getAttribute('aria-expanded')).toBe('false');
     head.click();
     expect(head.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('lists each objective of a policy with the standards that implement it', async () => {
+    const { navigateDoc } = await import('../modules/views/doc.js');
+    state.bodyCache['policies/pol-info-sec.md'] = '## Purpose\n\nWhy it exists.';
+    navigateDoc('policies/pol-info-sec.md');
+    const objs = [...document.querySelectorAll('#main .doc-obj')];
+    expect(objs.map((o) => o.querySelector('.doc-req-ref').textContent)).toEqual(['1', '2']);
+    const impl = objs[0].querySelector('.doc-obj-std');
+    expect(impl.querySelector('.doc-obj-std-name').textContent).toBe('Access Control \u2014 1 Accounts');
+    // Two requirements under heading 1; 1.2 has evidence and an open gap.
+    expect(impl.querySelector('.doc-obj-counts').textContent).toBe('2 requirements \u00b7 1 with evidence \u00b7 1 open gap');
+    impl.querySelector('.doc-obj-std-name').click();
+    expect(location.hash).toContain('doc/standards/std-access-control.md');
+    expect(errors).toEqual([]);
+  });
+
+  it('says so when no standard implements an objective', async () => {
+    const { navigateDoc } = await import('../modules/views/doc.js');
+    navigateDoc('policies/pol-info-sec.md');
+    await new Promise((r) => setTimeout(r, 0));
+    const objs = [...document.querySelectorAll('#main .doc-obj')];
+    expect(objs[1].querySelector('.doc-obj-none').textContent).toBe('No standard implements this objective.');
+    expect(objs[1].querySelector('.doc-obj-std')).toBeNull();
+  });
+
+  it('shows on a standard what it implements, and through which heading', async () => {
+    await openStandard('requirements');
+    const tag = document.querySelector('#main .req-heading .req-implements .objective-link');
+    expect(tag.textContent).toBe('pol-info-sec#1');
+    expect(tag.title).toContain('Every account belongs to one person.');
+    expect(right()).toContain('Implements');
+    expect(right()).toContain('through 1 Accounts');
+    tag.click();
+    expect(location.hash).toContain('doc/policies/pol-info-sec.md');
+  });
+
+  it('marks a reference to an objective that does not exist', async () => {
+    const { objectiveLink } = await import('../modules/doclink.js');
+    expect(objectiveLink('pol-info-sec#9').classList.contains('id-link-missing')).toBe(true);
   });
 
   it('draws no History for a document that has none', async () => {
@@ -1139,7 +1188,8 @@ describe('A standard, four ways', () => {
     // The requirements come after the body, in the document's order.
     const reqs = body.querySelector('.doc-reqs-head');
     const heading = body.querySelector('h3.doc-req-heading');
-    expect(heading.textContent).toBe('1 Accounts');
+    expect(heading.textContent).toContain('1 Accounts');
+    expect(heading.querySelector('.objective-link').textContent).toBe('pol-info-sec#1');
     expect(reqs.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const refs = [...body.querySelectorAll('.doc-req .doc-req-ref')].map((r) => r.textContent);
     expect(refs).toEqual(['1.2', '1.3']);
