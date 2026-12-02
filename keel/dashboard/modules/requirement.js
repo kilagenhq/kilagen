@@ -2,6 +2,7 @@ import { mk, mkClickable } from './dom.js';
 import { safeUrl } from './security.js';
 import { fwLabel } from './constants.js';
 import { renderReqText } from './parsers.js';
+import { scopeById } from './state.js';
 import { evidenceState, evidenceStateInfo, expiresOn } from './evidence.js';
 
 /* One requirement, laid out as the record it is.
@@ -149,12 +150,26 @@ export function mkRecordHead(ref, key, text, badges) {
 
 export function mkRecord() { return mk('div', 'req-record'); }
 
+/* Where a requirement applies, when not everywhere. A word, not a colour: it
+   is printed too, and a requirement that binds only the cardholder data
+   environment must not read as binding the whole company. */
+export function mkScopeTag(scopeId) {
+  if (!scopeId) return null;
+  const scope = scopeById(String(scopeId));
+  const tag = mk('span', 'req-scope', scope.name || scope.id);
+  tag.title = 'Applies to: ' + (scope.name || scope.id)
+    + (scope.description ? ' \u2014 ' + scope.description : '');
+  return tag;
+}
+
 /* A heading among the requirements: its number and its title, set apart from
    the records under it. It groups them and is nothing else. */
 export function mkReqHeading(req) {
   const head = mk('h2', 'req-heading');
   head.appendChild(mk('span', 'req-heading-ref', String(req.ref || '')));
   head.appendChild(mk('span', 'req-heading-title', String(req.title || '')));
+  const scope = mkScopeTag(req.scope);
+  if (scope) head.appendChild(scope);
   return head;
 }
 

@@ -39,6 +39,7 @@ const REGISTRY = {
               { id: 'grc', name: 'Governance', description: 'Rules.', order: 2 }],
     capabilities: [{ id: 'iam.idp', name: 'Identity Provider', domain: 'iam', description: 'Auth.' }],
     systems: [{ id: 'okta', name: 'Okta' }],
+    scopes: [{ id: 'cde', name: 'Cardholder data environment', description: 'Where card data lives.' }],
     evidence: [
       { id: 'account-inventory', name: 'Account inventory, this quarter', url: 'https://drive.example.com/accounts', freshness: 'quarterly', collector: 'manual', owner: 'role-owner' },
       { id: 'account-inventory-archive', name: 'Account inventory, last year', url: 'https://drive.example.com/accounts-old', freshness: 'annually' },
@@ -74,7 +75,7 @@ const REGISTRY = {
         evidence: ['account-inventory', 'account-inventory-archive'] },
       /* No frameworks and no evidence: the em dash in the mapping matrix and
          the unproven row in the evidence table both need one of these. */
-      { ref: '1.3', text: 'Administrative access is time-bound and approved:\n\n- granted for one working day at most\n- approved by the system owner' },
+      { ref: '1.3', scope: 'cde', text: 'Administrative access is time-bound and approved:\n\n- granted for one working day at most\n- approved by the system owner' },
     ] },
     { path: 'gaps/2026/gap-shared-accounts.md', id: 'gap-shared-accounts', type: 'gap', title: 'Shared accounts', description: 'Two hosts share an account.', owner: 'role-owner', requirement: 'std-access-control#1.2', source: 'audit', found: '2020-02-01', severity: 'medium', tracker: 'https://tracker.example.com/SEC-9', last_reviewed: '2026-02-01', next_review: '2030-01-01' },
     { path: 'exceptions/2026/exc-batch-account.md', id: 'exc-batch-account', type: 'exception', title: 'Batch account', description: 'A job uses a service account.', owner: 'role-owner', requirement: 'std-access-control#1.2', approved_by: ['role-owner'], expires: '2030-06-01', last_reviewed: '2026-02-01', next_review: '2030-01-01' },
@@ -91,7 +92,7 @@ const REGISTRY = {
   },
   requirements: {
     'std-access-control#1.2': { standard: 'std-access-control', ref: '1.2', text: 'Every user has a unique account.', frameworks: { pci_dss: ['8'] }, gaps: ['gap-shared-accounts'], exceptions: ['exc-batch-account'] },
-    'std-access-control#1.3': { standard: 'std-access-control', ref: '1.3', text: 'Administrative access is time-bound and approved:\n\n- granted for one working day at most\n- approved by the system owner', gaps: [], exceptions: [] },
+    'std-access-control#1.3': { standard: 'std-access-control', ref: '1.3', scope: 'cde', text: 'Administrative access is time-bound and approved:\n\n- granted for one working day at most\n- approved by the system owner', gaps: [], exceptions: [] },
   },
   collectors: {
     manual: { source: 'framework', path: 'keel/collectors/manual.py', template: false,
@@ -132,7 +133,7 @@ beforeEach(async () => {
   vi.spyOn(console, 'error').mockImplementation((...a) => errors.push(a.join(' ')));
 
   Object.assign(state, {
-    types: [], model: { domains: [], capabilities: [], systems: [], risk_taxonomy: {} }, coverage: {},
+    types: [], model: { domains: [], capabilities: [], systems: [], scopes: [], risk_taxonomy: {} }, coverage: {},
     requirements: {}, publish: { destinations: {}, defaults: {} }, schedule: [],
     frameworkAdrs: [], frameworks: {}, tools: {}, collectors: {},
     fmCache: {}, idToPath: {}, allDocs: [], bodyCache: {},
@@ -1206,6 +1207,24 @@ describe('A standard, four ways', () => {
     expect(errors).toEqual([]);
   });
 
+  it('labels a requirement that applies only somewhere, with the scope\u2019s name', async () => {
+    await openStandard('requirements');
+    const record = document.querySelector('#main #req-1_3');
+    const tag = record.querySelector('.req-scope');
+    expect(tag.textContent).toBe('Cardholder data environment');
+    expect(tag.title).toContain('Where card data lives.');
+    expect(document.querySelector('#main #req-1_2 .req-scope')).toBeNull();
+  });
+
+  it('labels it in Content too, so the printed standard says it', async () => {
+    const { state } = await import('../modules/state.js');
+    state.bodyCache['standards/std-access-control.md'] = 'Text.';
+    await openStandard();
+    const rows = [...document.querySelectorAll('#main .doc-req')];
+    expect(rows[1].querySelector('.req-scope').textContent).toBe('Cardholder data environment');
+    expect(rows[0].querySelector('.req-scope')).toBeNull();
+  });
+
   it('draws a list inside a requirement as a list', async () => {
     await openStandard('requirements');
     const record = [...document.querySelectorAll('#main .req-record')]
@@ -1408,6 +1427,39 @@ describe('Slicing by standard', () => {
     const rows = [...document.querySelectorAll('#main .compliance-table tr')];
     expect(rows).toHaveLength(2); // the header and clause 8
     expect(errors).toEqual([]);
+  });
+
+  it('cuts a framework down to the clauses the requirements of one scope reach', async () => {
+    const { renderCompliance } = await import('../modules/views/compliance.js');
+    REGISTRY.coverage.pci_dss['7'] = { coverage: 'mapped', requirements: ['std-access-control#1.3'], gaps: [], exceptions: [] };
+    try {
+      const { loadRegistry } = await import('../modules/data.js');
+      await loadRegistry();
+      location.hash = 'compliance/pci_dss';
+      renderCompliance('pci_dss');
+      const names = [...document.querySelectorAll('#main .filter-facet-btn')].map((b) => b.textContent);
+      expect(names.join(' ')).toContain('Scope');
+      location.hash = 'compliance/pci_dss?scope=cde';
+      renderCompliance('pci_dss');
+      // Clause 7 is reached by 1.3, which applies to the CDE; clause 8 by 1.2, which applies everywhere.
+      const rows = [...document.querySelectorAll('#main .compliance-table tbody tr, #main .compliance-table tr')]
+        .map((r) => r.textContent).filter((t) => t.indexOf('Clause') !== 0);
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows.every((t) => t.indexOf('1.3') !== -1)).toBe(true);
+      expect(rows.some((t) => t.indexOf('1.2') !== -1)).toBe(false);
+      expect(main()).toContain('Cardholder data environment');
+      expect(main()).toContain('clauses are reached by the selected requirements');
+      expect(errors).toEqual([]);
+    } finally {
+      REGISTRY.coverage.pci_dss['7'] = { coverage: 'unmapped', posture: 'not-assessed', requirements: [], gaps: [], exceptions: [] };
+    }
+  });
+
+  it('offers no scope filter when no mapped requirement has one', async () => {
+    const { renderCompliance } = await import('../modules/views/compliance.js');
+    location.hash = 'compliance/pci_dss';
+    renderCompliance('pci_dss');
+    expect(main()).not.toContain('Scope');
   });
 
   it('stands the figure down beside a filtered table, rather than counting two things at once', async () => {

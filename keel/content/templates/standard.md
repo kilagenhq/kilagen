@@ -19,6 +19,7 @@ next_review: 2027-01-01
 requirements:                # the requirements themselves — text and mappings live here
   - ref: "1"                 # a heading: a title and no text, over the requirements numbered under it
     title: REPLACE ME
+    # scope: replace-me      # optional, an id from program/model/scopes.yml; covers everything under 1
   - ref: "1.1"
     text: |                  # a literal block, so a list inside stays a list
       REPLACE ME — one enforceable sentence. This is what a gap or an exception

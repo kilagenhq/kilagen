@@ -6,6 +6,8 @@ it names actually exists:
 
   1. Facets (``domains``, ``capabilities``, ``systems``) resolve to the closed
      vocabularies in ``program/model/``.
+     A requirement's or a heading's ``scope`` resolves to ``scopes.yml`` and
+     never contradicts the heading above it.
   2. The vocabularies are internally coherent — a capability's id is namespaced
      under a domain that exists, and agrees with its own ``domain:``. No two
      entries of the evidence catalog share an id, none carries a period in
@@ -43,6 +45,7 @@ from .keel_lib import (
     load_model,
     load_publish,
     model_ids,
+    heading_above,
     periods_in_id,
     requirement_index,
     reset_warnings,
@@ -85,6 +88,35 @@ def check_facets(documents: list[dict], model: dict) -> list[str]:
                         f"  {doc['path']}: {facet}: '{value}' is not in "
                         f"program/model/{facet}.yml"
                     )
+    return errors
+
+
+def check_scopes(documents: list[dict], model: dict) -> list[str]:
+    """A requirement's or a heading's ``scope`` is in scopes.yml, and agrees with its heading.
+
+    The file is optional, like systems.yml: a program with no scoped
+    requirement needs none. An entry under a scoped heading that declares a
+    different scope is refused: the heading says everything under it applies
+    there, and the entry would say otherwise.
+    """
+    known = model_ids(model)["scopes"]
+    errors: list[str] = []
+    for doc in documents:
+        if doc.get("type") != "standard":
+            continue
+        entries = [e for e in doc.get("requirements") or [] if isinstance(e, dict) and "ref" in e]
+        for entry in entries:
+            scope = entry.get("scope")
+            if not isinstance(scope, str):
+                continue
+            where = f"{doc['path']}: requirement {entry['ref']}"
+            if scope not in known:
+                errors.append(f"  {where}: scope '{scope}' is not in program/model/scopes.yml")
+            heading = heading_above(entries, entry["ref"], has="scope")
+            if heading is not None and heading.get("scope") != scope:
+                errors.append(
+                    f"  {where}: scope '{scope}' contradicts its heading {heading['ref']}, "
+                    f"which covers it with '{heading['scope']}'")
     return errors
 
 
@@ -478,6 +510,7 @@ def main() -> int:
     groups = (
         ("Facet references", check_facets(documents, model)),
         ("Vocabulary coherence", check_vocabulary_coherence(model)),
+        ("Requirement scopes", check_scopes(documents, model)),
         ("Evidence catalog", check_evidence_catalog(documents, model)),
         ("Document relations", check_relations(documents)),
         ("Role references", check_roles(documents)),

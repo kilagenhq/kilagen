@@ -15,6 +15,7 @@ const SCHEMAS = [
   ['model-domains.schema.json', 'program/model/domains.yml'],
   ['model-capabilities.schema.json', 'program/model/capabilities.yml'],
   ['model-systems.schema.json', 'program/model/systems.yml'],
+  ['model-scopes.schema.json', 'program/model/scopes.yml'],
   ['model-risk-taxonomy.schema.json', 'program/model/risk-taxonomy.yml'],
   ['framework-vocab.schema.json', 'program/model/frameworks/<id>.yml'],
   ['schedule.schema.json', 'program/schedule.yml'],

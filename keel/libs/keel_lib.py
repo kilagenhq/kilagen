@@ -329,16 +329,18 @@ def load_model() -> dict:
 
     Returns:
         ``{"domains": [...], "capabilities": [...], "systems": [...],
-        "evidence": [...], "evidence_state": {...}, "risk_taxonomy": {...}}``.
+        "scopes": [...], "evidence": [...], "evidence_state": {...},
+        "risk_taxonomy": {...}}``.
         A missing file yields an empty collection; the validators are what
         report it as an error.
     """
-    model = {"domains": [], "capabilities": [], "systems": [], "evidence": [],
-             "evidence_state": {}, "risk_taxonomy": {}}
+    model = {"domains": [], "capabilities": [], "systems": [], "scopes": [],
+             "evidence": [], "evidence_state": {}, "risk_taxonomy": {}}
     for key, filename, list_key in (
         ("domains", "domains.yml", "domains"),
         ("capabilities", "capabilities.yml", "capabilities"),
         ("systems", "systems.yml", "systems"),
+        ("scopes", "scopes.yml", "scopes"),
         ("evidence", "evidence.yml", "evidence"),
     ):
         path = MODEL / filename
@@ -422,6 +424,7 @@ def model_ids(model: dict) -> dict[str, set[str]]:
         "domains": {d["id"] for d in model["domains"] if isinstance(d.get("id"), str)},
         "capabilities": {c["id"] for c in model["capabilities"] if isinstance(c.get("id"), str)},
         "systems": {s["id"] for s in model["systems"] if isinstance(s.get("id"), str)},
+        "scopes": {s["id"] for s in model.get("scopes") or [] if isinstance(s.get("id"), str)},
     }
 
 
@@ -669,6 +672,41 @@ def requirements_of(doc: dict) -> list[dict]:
             if isinstance(req, dict) and not is_heading(req)]
 
 
+def heading_above(entries: list[dict], ref: str, has=None) -> dict | None:
+    """The nearest heading whose number contains ``ref`` (2.5 over 2.5.3).
+
+    ``has`` narrows it to a heading carrying that field. Numbering, not
+    position, says what a heading covers: it is what the reader goes by.
+    """
+    headings = {str(e.get("ref")): e for e in entries if is_heading(e)}
+    parts = str(ref).split(".")
+    for depth in range(len(parts) - 1, 0, -1):
+        heading = headings.get(".".join(parts[:depth]))
+        if heading is not None and (has is None or heading.get(has)):
+            return heading
+    return None
+
+
+def scopes_of(doc: dict) -> dict[str, str]:
+    """Where each entry of a standard applies, keyed by ref; unscoped ones left out.
+
+    An entry's own ``scope``, or else that of the nearest heading above it
+    that has one. ``check refs`` refuses an entry that contradicts its
+    heading, so for valid content the two can never disagree.
+    """
+    entries = [e for e in doc.get("requirements") or [] if isinstance(e, dict) and "ref" in e]
+    out: dict[str, str] = {}
+    for entry in entries:
+        own = entry.get("scope")
+        if isinstance(own, str) and own:
+            out[str(entry["ref"])] = own
+            continue
+        heading = heading_above(entries, entry["ref"], has="scope")
+        if heading is not None and isinstance(heading.get("scope"), str):
+            out[str(entry["ref"])] = heading["scope"]
+    return out
+
+
 def requirement_index(documents: list[dict]) -> dict[str, dict]:
     """Index every requirement inside every standard, keyed ``std-id#ref``.
 
@@ -680,12 +718,17 @@ def requirement_index(documents: list[dict]) -> dict[str, dict]:
         if doc.get("type") != "standard":
             continue
         std_id = doc.get("id", "")
+        scopes = scopes_of(doc)
         for req in requirements_of(doc):
             if "ref" not in req:
                 continue
             key = f"{std_id}#{req['ref']}"
             index[key] = {"standard": std_id, "ref": str(req["ref"]),
                           "text": req.get("text", ""), "frameworks": req.get("frameworks") or {}}
+            # Resolved here, once: a requirement under a scoped heading carries
+            # the heading's scope, so no reader has to walk the numbering.
+            if str(req["ref"]) in scopes:
+                index[key]["scope"] = scopes[str(req["ref"])]
     return index
 
 
@@ -753,6 +796,7 @@ PROGRAM_FILE_RULES: tuple[tuple[str, str | None], ...] = (
     ("model/domains.yml", "model-domains.schema.json"),
     ("model/capabilities.yml", "model-capabilities.schema.json"),
     ("model/systems.yml", "model-systems.schema.json"),
+    ("model/scopes.yml", "model-scopes.schema.json"),
     ("model/risk-taxonomy.yml", "model-risk-taxonomy.schema.json"),
     ("model/evidence.yml", "model-evidence.schema.json"),
     ("model/evidence-state.yml", "model-evidence-state.schema.json"),

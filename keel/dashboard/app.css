@@ -1884,3 +1884,10 @@ a.req-ev-name:hover { color: var(--accent2); }
 .doc-body h3.doc-req-heading .doc-req-ref { margin-right: var(--space-sm); }
 .req-record-focus { background: var(--accent-soft); border-radius: var(--radius-sm); }
 @media print { .doc-body .doc-req-ref.clickable { text-decoration: none; } }
+
+/* ===== Scope of a requirement =====
+   Where it applies, when not everywhere: a quiet word beside the text, in the
+   record, in Content and on a heading. Printed as it is shown. */
+.req-scope { display: inline-block; margin-left: var(--space-sm); padding: 0 var(--space-xs); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: var(--text-xs); color: var(--fg2); white-space: nowrap; vertical-align: middle; line-height: 1.5; }
+.req-heading .req-scope, h3.doc-req-heading .req-scope { font-weight: normal; }
+.doc-req-text > p:last-of-type { display: inline; }

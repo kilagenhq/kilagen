@@ -2,6 +2,7 @@ import { mk, mkClickable, makeCollapsible, dropRepeatedTitle } from './dom.js';
 import { state } from './state.js';
 import { renderMd, safeHtmlNode, renderReqText } from './parsers.js';
 import { isHeading } from './state.js';
+import { mkScopeTag } from './requirement.js';
 import { safeFetch, hookLinks, safeUrl } from './security.js';
 import { go } from './nav.js';
 import { idLink } from './doclink.js';
@@ -164,6 +165,8 @@ export function requirementsSection(fm, opts) {
       const h = mk('h3', 'doc-req-heading');
       h.appendChild(mk('span', 'doc-req-ref', String(req.ref || '')));
       h.appendChild(document.createTextNode(' ' + String(req.title || '')));
+      const headingScope = mkScopeTag(req.scope);
+      if (headingScope) h.appendChild(headingScope);
       out.push(h);
       return;
     }
@@ -175,7 +178,12 @@ export function requirementsSection(fm, opts) {
       mkClickable(ref, function(e) { opts.onRef(String(req.ref || ''), e); });
     }
     row.appendChild(ref);
-    row.appendChild(renderReqText(req.text, 'doc-req-text'));
+    const text = renderReqText(req.text, 'doc-req-text');
+    /* Resolved by the build: a requirement under a scoped heading carries it. */
+    const live = state.requirements[String(fm.id || '') + '#' + String(req.ref || '')];
+    const scope = mkScopeTag(live && live.scope);
+    if (scope) text.appendChild(scope);
+    row.appendChild(text);
     out.push(row);
   });
   return out;

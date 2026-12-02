@@ -51,7 +51,7 @@ export function loadRegistry() {
     }
 
     if (reg.model) {
-      ['domains', 'capabilities', 'systems', 'evidence'].forEach(function(key) {
+      ['domains', 'capabilities', 'systems', 'scopes', 'evidence'].forEach(function(key) {
         if (Array.isArray(reg.model[key])) state.model[key] = reg.model[key];
       });
       /* Keyed by evidence id, so it arrives as an object and not a list. */

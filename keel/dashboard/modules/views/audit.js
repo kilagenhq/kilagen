@@ -3,7 +3,7 @@ import { state, docById, isOpenGap, isLiveException, isHeading } from '../state.
 import { go, setActiveView, setBread, mainEl, hideRightPanel } from '../nav.js';
 import { fwLabel, BINDING_NOTE, today } from '../constants.js';
 import { evidenceOf, provenTally } from '../evidence.js';
-import { mkRecord, mkRecordHead, mkRecordRow, mkEvidenceEntry } from '../requirement.js';
+import { mkRecord, mkRecordHead, mkRecordRow, mkEvidenceEntry, mkScopeTag } from '../requirement.js';
 
 /* The audit pack: one framework, one page, printable.
  *
@@ -78,7 +78,8 @@ function requirementBlock(container, ref) {
 
   const record = mkRecord();
   record.classList.add('audit-req');
-  record.appendChild(mkRecordHead(String(entry.ref || ref), ref, entry.text));
+  const scope = mkScopeTag(entry.scope);
+  record.appendChild(mkRecordHead(String(entry.ref || ref), ref, entry.text, scope ? [scope] : null));
 
   /* Which document this came from, and whether anybody has looked at it
      lately — the two things an auditor asks before reading the requirement. */

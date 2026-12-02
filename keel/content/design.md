@@ -42,6 +42,7 @@ program/
 │   ├── domains.yml
 │   ├── capabilities.yml
 │   ├── systems.yml
+│   ├── scopes.yml          # optional: where a requirement applies, when not everywhere
 │   ├── risk-taxonomy.yml   # categories, causes, and the severity matrix
 │   └── frameworks/         # empty by default — overrides for the shipped vocabularies
 ├── schedule.yml          # recurring activities that no single document owns
@@ -121,6 +122,7 @@ The narrative above never grows. Every new decision about the framework is born 
 | [adr-record-not-evidence](adrs/adr-record-not-evidence.md) | The repository holds the record; evidence is linked, never committed. |
 | [adr-evidence-catalog](adrs/adr-evidence-catalog.md) | Evidence is declared once and referenced by id; when it was last collected is kept apart. |
 | [adr-revision-history](adrs/adr-revision-history.md) | A document's revisions and its origin are frontmatter, written by hand; a table only grows, checked against the base branch. |
+| [adr-requirement-scope](adrs/adr-requirement-scope.md) | A requirement's scope is one id from an optional vocabulary, inherited from its heading by numbering. |
 | [adr-one-document](adrs/adr-one-document.md) | A standard reads as one document in a fixed order: history, body, requirements; the working view stays a tab. |
 
 ## Related files

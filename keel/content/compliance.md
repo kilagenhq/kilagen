@@ -51,6 +51,32 @@ against it, and no count includes it.
     text: Audit logs are processed automatically by the log analysis platform.
 ```
 
+A requirement that applies only somewhere — the cardholder data environment,
+production — says so with `scope`, an id from `program/model/scopes.yml`. On a
+heading, the scope covers every entry numbered under it, which may not declare
+another one. So one standard holds the general requirements and the ones that
+bind a smaller part of the estate, and neither reads as the other.
+
+```yaml
+# program/model/scopes.yml
+scopes:
+  - id: cde
+    name: Cardholder data environment
+    description: The systems that store, process or transmit cardholder data.
+
+# in the standard
+  - ref: "2.5"
+    title: Cardholder data environment
+    scope: cde
+  - ref: "2.5.3"
+    text: Logs of the cardholder data environment are reviewed daily.
+```
+
+The file is optional, like `systems.yml`: `kilagen check refs` asks for it only
+once a scope is used. The dashboard labels a scoped requirement, and a
+framework's page in Compliance can be narrowed to the clauses that requirements
+of one scope reach.
+
 A `ref` deeper than three levels (`3.1.2.4`) passes, with a note from `kilagen
 check refs`: such a clause is usually one point of a list, and reads better in
 the text of its parent.

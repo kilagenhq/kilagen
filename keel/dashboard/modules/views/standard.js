@@ -8,7 +8,7 @@ import { renderConnections } from '../connections.js';
 import { renderDocBody } from '../docbody.js';
 import { requirementRowsOf, proofRows } from '../evidence.js';
 import { mkRecord, mkRecordHead, mkRecordRow, mkEvidenceEntry, mkMappingRows,
-         clauseRoute, mkReqHeading } from '../requirement.js';
+         clauseRoute, mkReqHeading, mkScopeTag } from '../requirement.js';
 import { firstLine } from '../parsers.js';
 import { evidenceTable } from './evidence.js';
 
@@ -122,9 +122,8 @@ function renderRequirements(container, fm) {
     return;
   }
 
-  /* The tab is called Requirements; this note is what distinguishes these from
-     the body's own `## Requirements`, which the shipped template reserves for
-     context a requirement cannot carry. */
+  /* Content already reads the requirements as text; this note says what this
+     view adds to them. */
   container.appendChild(mk('p', 'section-note',
     'Each one is addressable on its own: a framework clause maps to it, and a gap '
     + 'or an exception is filed against it by id.'));
@@ -145,7 +144,9 @@ function renderRequirements(container, fm) {
     const record = mkRecord();
     record.id = recordId(req.ref);
 
-    const badges = (live.gaps || []).map(function(id) { return gapChip(id, 'gap'); })
+    const scope = mkScopeTag(live.scope);
+    const badges = (scope ? [scope] : [])
+      .concat((live.gaps || []).map(function(id) { return gapChip(id, 'gap'); }))
       .concat((live.exceptions || []).map(function(id) { return gapChip(id, 'exception'); }));
     record.appendChild(mkRecordHead(String(req.ref || ''), row.key, req.text, badges));
 

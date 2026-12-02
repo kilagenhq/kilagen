@@ -54,6 +54,11 @@ filed against it. Its text is markdown, so a list inside it stays a list.
 `text`: the title over the requirements numbered under it. Not a requirement:
 nothing maps to it, proves it or is filed against it.
 
+**Scope (of a requirement).** Where a requirement applies when it does not
+apply everywhere, as an id from `program/model/scopes.yml` (`cde`). On a
+heading it covers the requirements numbered under it. Not to be confused with a
+framework being *in scope*, which is `config.yml`.
+
 **Lens.** A computed projection of the same documents for one audience —
 Program, Domains, Compliance (with Evidence), Schedule, Doc. The repository is
 neutral; nobody navigates folders.

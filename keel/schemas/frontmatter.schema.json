@@ -172,6 +172,11 @@
           },
           "evidence": {
             "$ref": "#/$defs/evidence_array"
+          },
+          "scope": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$",
+            "description": "Where this requirement applies, when not everywhere: an id from program/model/scopes.yml (e.g. cde). On a heading it covers every entry numbered under it, which may not declare a different one."
           }
         },
         "required": [
