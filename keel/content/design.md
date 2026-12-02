@@ -119,6 +119,7 @@ The narrative above never grows. Every new decision about the framework is born 
 | [adr-one-way-publishing](adrs/adr-one-way-publishing.md) | Publishing flows out of git only; bidirectional sync is rejected. |
 | [adr-lowercase-prefixed-ids](adrs/adr-lowercase-prefixed-ids.md) | Ids are lowercase, prefixed, equal to the filename; `related` is flat. |
 | [adr-record-not-evidence](adrs/adr-record-not-evidence.md) | The repository holds the record; evidence is linked, never committed. |
+| [adr-evidence-catalog](adrs/adr-evidence-catalog.md) | Evidence is declared once and referenced by id; when it was last collected is kept apart. |
 
 ## Related files
 

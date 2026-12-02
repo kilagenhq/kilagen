@@ -8,7 +8,7 @@ description: >
 status: active
 owner: role-maintainer
 decided: 2026-09-18
-related: [adr-the-admission-test, adr-truth-boundaries]
+related: [adr-the-admission-test, adr-truth-boundaries, adr-evidence-catalog]
 ---
 
 # The repository holds the record; evidence is linked, never committed
