@@ -277,18 +277,28 @@ export function makeCollapsible(body, container, opts) {
   headings.forEach(function(heading, index) {
     const section = document.createElement('div');
     section.className = 'doc-section-body';
+    /* A `###` folds inside its `##`, not beside it: an h2 gathers everything
+       up to the next h2, its h3s included, and each h3 then gathers what is
+       under it inside that section. The section held closed (History) takes
+       only its own content, so a body that opens on an h3 is not swallowed. */
+    const stop = heading.tagName === 'H2' && heading !== options.closed ? /^H[12]$/ : /^H[123]$/;
     let node = heading.nextSibling;
-    while (node && !(node.nodeType === 1 && /^H[123]$/.test(node.tagName))) {
+    while (node && !(node.nodeType === 1 && stop.test(node.tagName))) {
       const next = node.nextSibling;
       section.appendChild(node);
       node = next;
     }
+    const nested = !!(heading.parentNode && heading.parentNode.classList
+      && heading.parentNode.classList.contains('doc-section-body'));
     heading.after(section);
     heading.classList.add('doc-section-head');
+    if (nested) heading.classList.add('doc-section-head-nested');
     heading.setAttribute('role', 'button');
     heading.setAttribute('tabindex', '0');
 
-    const open = index === firstOpen;
+    /* Only the top level starts folded: opening a section shows all of it,
+       and its subsections fold from there. */
+    const open = nested || index === firstOpen;
     heading.setAttribute('aria-expanded', open ? 'true' : 'false');
     section.hidden = !open;
 

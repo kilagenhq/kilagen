@@ -42,11 +42,13 @@ related: []                  # flat list of ids; the prefix says what each one i
 
 Which systems, environments and teams the requirements below bind.
 
-## Requirements
+## Rationale
 
 The requirements live in the frontmatter, not here — that is what makes them
-addressable. Use this section for context a requirement cannot carry: why the
-line is drawn where it is, what is deliberately out of scope.
+addressable — and the dashboard draws them after this body, numbered, under
+their headings. Do not copy them here or write an index of them. Use this
+section for context a requirement cannot carry: why the line is drawn where it
+is, what is deliberately out of scope.
 
 ## Evidence
 

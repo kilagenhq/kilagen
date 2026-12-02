@@ -1,6 +1,7 @@
-import { mk, makeCollapsible, dropRepeatedTitle } from './dom.js';
+import { mk, mkClickable, makeCollapsible, dropRepeatedTitle } from './dom.js';
 import { state } from './state.js';
-import { renderMd, safeHtmlNode } from './parsers.js';
+import { renderMd, safeHtmlNode, renderReqText } from './parsers.js';
+import { isHeading } from './state.js';
 import { safeFetch, hookLinks, safeUrl } from './security.js';
 import { go } from './nav.js';
 import { idLink } from './doclink.js';
@@ -19,14 +20,21 @@ export function stripFrontmatter(text) {
 }
 
 /**
- * Render a document body into its own card.
+ * Render a document into its own card: the whole of it, in one fixed order.
+ *
+ * History first and closed, then the body, then — for a standard — its
+ * requirements as numbered text under their headings. No placement logic: a
+ * reader, a printer and an auditor all get the same document in the same
+ * order, and none of it needs an index or a link to a tab written by hand.
  *
  * @param {HTMLElement} container Where the card goes.
  * @param {string} path The site path of the document.
  * @param {string} [title] The title to drop from the body when it repeats it.
+ * @param {{onRef?: function(string, Event)}} [opts] What a requirement's number
+ *   does when clicked; without it the number is plain text.
  * @returns {HTMLElement} The card, which fills in when the fetch resolves.
  */
-export function renderDocBody(container, path, title) {
+export function renderDocBody(container, path, title, opts) {
   const card = mk('div', 'doc-body');
   container.appendChild(card);
 
@@ -35,8 +43,10 @@ export function renderDocBody(container, path, title) {
     const node = safeHtmlNode(renderMd(stripFrontmatter(text)));
     hookLinks(node, go, path);
     if (title) dropRepeatedTitle(node, title);
-    const history = historySection(state.fmCache[path]);
+    const fm = state.fmCache[path];
+    const history = historySection(fm);
     if (history) prependSection(node, history);
+    requirementsSection(fm, opts || {}).forEach(function(el) { node.appendChild(el); });
     card.appendChild(node);
     makeCollapsible(node, card, history ? { closed: history[0] } : null);
   }
@@ -135,4 +145,38 @@ function prependSection(node, elements) {
   while (anchor && anchor.nodeType === 1 && anchor.tagName === 'H1') anchor = anchor.nextSibling;
   while (anchor && anchor.nodeType === 3 && !anchor.textContent.trim()) anchor = anchor.nextSibling;
   elements.forEach(function(el) { node.insertBefore(el, anchor); });
+}
+
+/* ===== The requirements, as text =====
+ *
+ * A standard's requirements live in its frontmatter, so its body alone is
+ * half the document. Here they follow the body as the original wrote them:
+ * numbered, under their headings, and nothing else — no evidence, no
+ * mappings. That is the Requirements tab's job; each number goes there.
+ */
+export function requirementsSection(fm, opts) {
+  if (!fm || fm.type !== 'standard' || !Array.isArray(fm.requirements)) return [];
+  const entries = fm.requirements.filter(function(req) { return req && typeof req === 'object'; });
+  if (!entries.length) return [];
+  const out = [mk('h2', 'doc-reqs-head', 'Requirements')];
+  entries.forEach(function(req) {
+    if (isHeading(req)) {
+      const h = mk('h3', 'doc-req-heading');
+      h.appendChild(mk('span', 'doc-req-ref', String(req.ref || '')));
+      h.appendChild(document.createTextNode(' ' + String(req.title || '')));
+      out.push(h);
+      return;
+    }
+    const row = mk('div', 'doc-req');
+    const ref = mk('span', 'doc-req-ref', String(req.ref || ''));
+    if (opts && opts.onRef) {
+      ref.classList.add('clickable');
+      ref.title = 'Open ' + String(fm.id || '') + '#' + String(req.ref || '') + ' in Requirements';
+      mkClickable(ref, function(e) { opts.onRef(String(req.ref || ''), e); });
+    }
+    row.appendChild(ref);
+    row.appendChild(renderReqText(req.text, 'doc-req-text'));
+    out.push(row);
+  });
+  return out;
 }

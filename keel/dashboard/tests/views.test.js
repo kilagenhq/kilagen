@@ -1128,6 +1128,61 @@ describe('A standard, four ways', () => {
     expect(panel.querySelector('.req-record')).toBeNull();
   });
 
+  it('reads as one document: the body, then the requirements under their headings', async () => {
+    const { state } = await import('../modules/state.js');
+    state.bodyCache['standards/std-access-control.md'] = '## Purpose\n\nWhy.\n\n### Detail\n\nMore.';
+    await openStandard();
+    const body = document.querySelector('#main .doc-body');
+    const h2 = [...body.querySelectorAll('h2')].map((h) => h.textContent);
+    expect(h2).toEqual(['Purpose', 'Requirements']);
+    // The requirements come after the body, in the document's order.
+    const reqs = body.querySelector('.doc-reqs-head');
+    const heading = body.querySelector('h3.doc-req-heading');
+    expect(heading.textContent).toBe('1 Accounts');
+    expect(reqs.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const refs = [...body.querySelectorAll('.doc-req .doc-req-ref')].map((r) => r.textContent);
+    expect(refs).toEqual(['1.2', '1.3']);
+    // Text, and nothing of the working view: no evidence, no mappings.
+    expect(body.textContent).toContain('Every user has a unique account');
+    expect(body.querySelector('.req-record, .req-map-fw, .req-evidence')).toBeNull();
+    expect([...body.querySelectorAll('.doc-req-text li')]).toHaveLength(2);
+    expect(errors).toEqual([]);
+  });
+
+  it('folds a ### inside its ##, not beside it', async () => {
+    const { state } = await import('../modules/state.js');
+    state.bodyCache['standards/std-access-control.md'] = '## Purpose\n\nWhy.\n\n### Detail\n\nMore.';
+    await openStandard();
+    const body = document.querySelector('#main .doc-body');
+    const detail = [...body.querySelectorAll('h3')].find((h) => h.textContent === 'Detail');
+    const purposeSection = [...body.querySelectorAll('h2')].find((h) => h.textContent === 'Purpose').nextElementSibling;
+    expect(purposeSection.contains(detail)).toBe(true);
+    const reqSection = body.querySelector('.doc-reqs-head').nextElementSibling;
+    expect(reqSection.contains(body.querySelector('h3.doc-req-heading'))).toBe(true);
+  });
+
+  it('takes a requirement number in Content to its record', async () => {
+    const { state } = await import('../modules/state.js');
+    state.bodyCache['standards/std-access-control.md'] = 'Text.';
+    await openStandard();
+    const ref = [...document.querySelectorAll('#main .doc-req-ref.clickable')].find((r) => r.textContent === '1.3');
+    // A span, not an anchor: an in-page href would not survive the URL sweep.
+    expect(ref.tagName).toBe('SPAN');
+    ref.click();
+    expect(document.querySelector('#main .doc-tab.active').textContent).toContain('Requirements');
+    expect(location.hash).toContain('tab=requirements');
+    expect(location.hash).toContain('req=1.3');
+    const focused = document.querySelector('#main .req-record-focus');
+    expect(focused).not.toBeNull();
+    expect(focused.id).toBe('req-1_3');
+    expect(errors).toEqual([]);
+  });
+
+  it('opens a shared link straight at the record it names', async () => {
+    await openStandard('requirements&req=1.2');
+    expect(document.querySelector('#main .req-record-focus').id).toBe('req-1_2');
+  });
+
   it('gives Requirements the addressable list, and nothing else', async () => {
     await openStandard('requirements');
     const panel = document.querySelector('#main .doc-tabpanel');

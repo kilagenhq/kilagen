@@ -23,9 +23,11 @@ import { evidenceTable } from './evidence.js';
  * rather than a pile of chips it stands on its own, and the merged tab had
  * become the longest page in the console.
  *
- * So: Content is the document's own words. Requirements is the addressable
- * list. And three more are questions asked of that list, each a table that
- * exists nowhere else:
+ * So: Content is the whole document as it is read and printed — its history,
+ * its own words, then its requirements as numbered text, each number a way
+ * into its record. Requirements is the working view: the addressable list,
+ * with evidence and mappings. And three more are questions asked of that list,
+ * each a table that exists nowhere else:
  *
  *   Mappings   requirement x framework, the matrix
  *   Gaps       everything ever filed against it, with its state
@@ -99,8 +101,12 @@ function evidenceCounts(fm) {
 
 /* ===== Requirements ===== */
 
-function renderContent(container, fm, path) {
-  renderDocBody(container, path, fm.title);
+function renderContent(container, fm, path, tabs) {
+  /* The whole document: History, the body, then the requirements as text.
+     A requirement's number opens its record in the working view. */
+  renderDocBody(container, path, fm.title, {
+    onRef: function(ref) { tabs.open('requirements', ref); },
+  });
   /* Connections belongs to the document, so it lives with the document's own
      words rather than under every tab. At panel width the ids are unreadable,
      which is why it is here and not in the right-hand panel. */
@@ -137,6 +143,7 @@ function renderRequirements(container, fm) {
     const req = row.req;
     const live = state.requirements[row.key] || { gaps: [], exceptions: [] };
     const record = mkRecord();
+    record.id = recordId(req.ref);
 
     const badges = (live.gaps || []).map(function(id) { return gapChip(id, 'gap'); })
       .concat((live.exceptions || []).map(function(id) { return gapChip(id, 'exception'); }));
@@ -167,6 +174,10 @@ function renderRequirements(container, fm) {
     container.appendChild(record);
   });
 }
+
+/* Where a requirement's record is on the page, so a number in Content can
+   land on it. Only one standard is ever on screen, so the ref is enough. */
+function recordId(ref) { return 'req-' + String(ref == null ? '' : ref).replace(/[^A-Za-z0-9_-]/g, '_'); }
 
 /* A gap or an exception beside the requirement it contests, coloured by which
    of the two it is. */
@@ -432,7 +443,7 @@ export function renderStandardTabs(container, fm, path) {
     bar.appendChild(btn);
   });
 
-  function select(key) {
+  function select(key, focusRef) {
     current = key;
     TAB_KEYS.forEach(function(other) {
       const on = other === key;
@@ -448,8 +459,11 @@ export function renderStandardTabs(container, fm, path) {
        only `tab` is written, and the default is written as its absence. */
     const next = splitHash(getHash()).params;
     if (key === DEFAULT_TAB) delete next.tab; else next.tab = key;
+    /* `req` says which record was asked for, so the link can be shared. */
+    if (key === 'requirements' && focusRef) next.req = focusRef; else delete next.req;
     setParams('doc/' + path, next);
-    RENDERERS[key](panel, fm, path);
+    RENDERERS[key](panel, fm, path, { open: select });
+    if (key === 'requirements' && focusRef) focusRecord(panel, focusRef);
   }
 
   /* Left and right move between tabs, which is what a tablist promises. */
@@ -465,5 +479,13 @@ export function renderStandardTabs(container, fm, path) {
 
   container.appendChild(bar);
   container.appendChild(panel);
-  select(current);
+  select(current, current === 'requirements' ? params.req : null);
+}
+
+/* Bring one record into view and mark it, the way a link to a heading does. */
+function focusRecord(panel, ref) {
+  const record = panel.querySelector('#' + recordId(ref));
+  if (!record) return;
+  record.classList.add('req-record-focus');
+  if (typeof record.scrollIntoView === 'function') record.scrollIntoView({ block: 'start' });
 }

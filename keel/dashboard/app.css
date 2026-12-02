@@ -1871,3 +1871,16 @@ a.req-ev-name:hover { color: var(--accent2); }
 .req-heading + .req-record { border-top: none; }
 .mapping-heading-cell { text-align: left; background: var(--bg2); font-weight: 600; }
 .mapping-heading-cell .req-heading-ref { margin-right: var(--space-md); }
+
+/* ===== The requirements in Content =====
+   The standard as one document: after the body, each requirement as its
+   number and its text, under its heading. The number goes to its record. */
+.doc-body .doc-req { display: grid; grid-template-columns: 5.5rem 1fr; column-gap: var(--space-md); margin: var(--space-sm) 0; align-items: baseline; }
+.doc-body .doc-req-ref { font-family: var(--mono); font-size: var(--text-sm); color: var(--fg2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.doc-body .doc-req-ref.clickable { cursor: pointer; text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; }
+.doc-body .doc-req-ref.clickable:hover { color: var(--accent); text-decoration-color: var(--accent); }
+.doc-body .doc-req-text > p { margin: 0; }
+.doc-body .doc-req-text ul, .doc-body .doc-req-text ol { margin: var(--space-xs) 0 0; padding-left: 1.4em; }
+.doc-body h3.doc-req-heading .doc-req-ref { margin-right: var(--space-sm); }
+.req-record-focus { background: var(--accent-soft); border-radius: var(--radius-sm); }
+@media print { .doc-body .doc-req-ref.clickable { text-decoration: none; } }
