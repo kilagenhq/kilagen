@@ -1,3 +1,7 @@
+import { state } from './state.js';
+import { hookLinks } from './security.js';
+import { go } from './nav.js';
+
 const marked = window.marked;
 const DOMPurify = window.DOMPurify;
 const jsyaml = window.jsyaml;
@@ -46,10 +50,13 @@ export function parseYml(t) { try { return jsyaml.load(t, { schema: jsyaml.FAILS
 /* A requirement's text, drawn as markdown: a clause such as "only with: a
    documented need, an approval, encrypted media" is one requirement with a
    list in it, and drawn as one paragraph the list runs together. Sanitised
-   like every other body. */
-export function renderReqText(text, cls) {
+   like every other body. A link in it is relative to the document that
+   states it, named by `key` (`std-x#1.2`), wherever the text is drawn. */
+export function renderReqText(text, cls, key) {
   const node = safeHtmlNode(renderMd(String(text == null ? '' : text).trim()));
   node.className = (cls || 'req-text') + ' req-md';
+  const path = key ? state.idToPath[String(key).split('#')[0]] : null;
+  if (path) hookLinks(node, go, path);
   return node;
 }
 

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { parseFM, parseYml, renderMd } from '../modules/parsers.js';
+import { parseFM, parseYml, renderMd, renderReqText } from '../modules/parsers.js';
+import { state } from '../modules/state.js';
 
 describe('parseFM', () => {
   it('ends the frontmatter at a line of its own, not at a table rule inside a requirement', () => {
@@ -164,5 +165,19 @@ describe('sanitisation keeps what it is supposed to keep', () => {
     expect(html).toContain('href="https://example.com"');
     expect(html).toContain('rel="noopener noreferrer"');
     expect(html).toContain('target="_blank"');
+  });
+});
+
+describe('renderReqText', () => {
+  it('opens a relative link from the document that states the requirement', () => {
+    const types = state.types;
+    state.types = [{ folder: 'standards' }, { folder: 'processes' }];
+    state.idToPath['std-x'] = 'standards/std-x.md';
+    location.hash = '';
+    const node = renderReqText('As in [the procedure](../processes/pro-y.md).', 'req-text', 'std-x#1.1');
+    node.querySelector('a').click();
+    expect(decodeURIComponent(location.hash)).toBe('#doc/processes/pro-y.md');
+    delete state.idToPath['std-x'];
+    state.types = types;
   });
 });

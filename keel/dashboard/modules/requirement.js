@@ -140,7 +140,7 @@ export function mkRecordHead(ref, key, text, badges) {
   });
   head.appendChild(marker);
 
-  head.appendChild(renderReqText(text, 'req-text'));
+  head.appendChild(renderReqText(text, 'req-text', key));
   if (badges && badges.length) {
     const row = mk('div', 'req-badges');
     badges.forEach(function(badge) { row.appendChild(badge); });

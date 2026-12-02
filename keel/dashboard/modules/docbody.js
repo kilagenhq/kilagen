@@ -183,7 +183,7 @@ export function requirementsSection(fm, opts) {
       mkClickable(ref, function(e) { opts.onRef(String(req.ref || ''), e); });
     }
     row.appendChild(ref);
-    const text = renderReqText(req.text, 'doc-req-text');
+    const text = renderReqText(req.text, 'doc-req-text', fm.id);
     /* Resolved by the build: a requirement under a scoped heading carries it. */
     const live = state.requirements[String(fm.id || '') + '#' + String(req.ref || '')];
     const scope = mkScopeTag(live && live.scope);
@@ -211,7 +211,7 @@ export function objectivesSection(fm) {
     const key = String(fm.id || '') + '#' + String(obj.ref || '');
     const row = mk('div', 'doc-req doc-obj');
     row.appendChild(mk('span', 'doc-req-ref', String(obj.ref || '')));
-    const text = renderReqText(obj.text, 'doc-req-text');
+    const text = renderReqText(obj.text, 'doc-req-text', key);
     const by = ((state.objectives[key] || {}).implemented_by) || [];
     const list = mk('div', 'doc-obj-impl');
     if (!by.length) {
