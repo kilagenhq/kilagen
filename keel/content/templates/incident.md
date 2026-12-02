@@ -22,6 +22,7 @@ systems: []                  # ids from program/model/systems.yml
 related: []                  # flat list of ids; the prefix says what each one is
 # publish: [confluence]      # overrides the per-type default in program/publish.yml
 # source_of_truth: https://example.com/replace-me   # the original lives there; this is the record
+# migrated_from: [{url: https://example.com/replace-me, date: 2026-01-01}]   # migrated from there; this copy now rules
 ---
 
 # REPLACE ME — Incident Title

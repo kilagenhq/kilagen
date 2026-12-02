@@ -310,4 +310,31 @@ export function navigateDoc(path) {
   relatedSection(rightEl, 'Supersedes', fm.supersedes);
   publishBlock(rightEl, fm);
   mkSourcePanel(rightEl, path);
+  migratedFromRows(rightEl, fm.migrated_from);
+}
+
+/* Where a migrated document came from, under Source: it is part of where this
+   file comes from, not a warning about it. No banner, unlike
+   `source_of_truth` — after a migration the copy here is the one that rules,
+   and a banner saying otherwise would be wrong. */
+export function migratedFromRows(container, origins) {
+  if (!Array.isArray(origins)) return;
+  origins.forEach(function(origin) {
+    if (!origin) return;
+    const row = mk('div', 'meta-row migrated-from');
+    row.appendChild(mk('span', 'meta-key', 'Migrated from'));
+    const value = mk('span', 'meta-val');
+    const href = safeUrl(origin.url);
+    if (href) {
+      const link = mk('a', 'source-link', 'Original document ↗');
+      link.href = href; link.target = '_blank'; link.rel = 'noopener noreferrer';
+      link.title = String(origin.url);
+      value.appendChild(link);
+    } else {
+      value.appendChild(mk('span', 'id-link-missing', String(origin.url || '')));
+    }
+    if (origin.date) value.appendChild(mk('span', 'migrated-from-date', ' ' + origin.date));
+    row.appendChild(value);
+    container.appendChild(row);
+  });
 }

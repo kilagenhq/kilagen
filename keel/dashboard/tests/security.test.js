@@ -431,6 +431,7 @@ describeUrls('no view renders a link to a scheme the guard refuses', () => {
       'standards/std-x.md': {
         path: 'standards/std-x.md', id: 'std-x', type: 'standard', title: 'Standard X',
         status: 'active', owner: 'role-o', source_of_truth: HOSTILE,
+        migrated_from: [{ url: HOSTILE, date: '2026-01-01' }],
         requirements: [{ ref: '1.1', text: 'One', evidence: ['a'] }],
       },
       'risks/rsk-x.md': {

@@ -219,6 +219,9 @@
         },
         "source_of_truth": {
           "$ref": "#/$defs/source_of_truth"
+        },
+        "migrated_from": {
+          "$ref": "#/$defs/migrated_from"
         }
       },
       "required": [
@@ -291,6 +294,31 @@
       "format": "uri",
       "pattern": "^https?://",
       "description": "The system that owns this fact. When it is set the document is a record, not the original: whatever is at the far end wins, and this copy exists so the program can reference it."
+    },
+    "migrated_from": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Where this document came from, when it was migrated into the repository from somewhere else: the original's address and the day it was brought over. A list, because a document merged from several originals has several, and two documents split from one original each name it. Unlike `source_of_truth`, the original no longer rules: the copy here does.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https?://",
+            "description": "Where the original was."
+          },
+          "date": {
+            "$ref": "#/$defs/iso_date",
+            "description": "The day it was migrated."
+          }
+        },
+        "required": [
+          "url",
+          "date"
+        ],
+        "additionalProperties": false
+      }
     },
     "certifications_array": {
       "type": "array",

@@ -11,6 +11,7 @@ This project follows [semantic versioning](https://semver.org).
 - `program/model/evidence.yml`, the evidence catalog: each piece of evidence is declared once, with an id, a name and, when known, its freshness, owner, what it is expected to contain, its collector and the link to where it is kept. `kilagen build` writes it into `registry.json` under `model.evidence`.
 - `program/model/evidence-state.yml`: the day each entry was last collected, keyed by its id, apart from the catalog so that refreshing it never rewrites a declaration.
 - `kilagen check` fails when two catalog entries share an id, when an id carries a period (`2026`, `q3`, `h1`), when an owner is not an existing role, and when a requirement or the state file uses an id the catalog does not declare.
+- `migrated_from:` on every document type: where a migrated document came from, a list of `{url, date}` (several for a merged document). Optional. The dashboard shows it under Source in the right panel, with no banner: unlike `source_of_truth`, the original no longer rules. The registry carries it.
 
 ### Changed
 

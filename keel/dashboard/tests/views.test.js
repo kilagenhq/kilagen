@@ -59,7 +59,8 @@ const REGISTRY = {
   publish: { destinations: { confluence: { space: 'SEC' } }, defaults: { policy: ['confluence'], decision: [] } },
   documents: [
     { path: 'roles/role-owner.md', id: 'role-owner', type: 'role', title: 'Owner', description: 'The accountable role.', status: 'active', owner: 'role-owner', last_reviewed: '2026-01-01', next_review: '2030-01-01' },
-    { path: 'policies/pol-info-sec.md', id: 'pol-info-sec', type: 'policy', title: 'Information Security', description: 'Top-level principles.', status: 'active', owner: 'role-owner', domains: ['grc'], related: ['std-access-control'], last_reviewed: '2026-01-01', next_review: '2020-01-01' },
+    { path: 'policies/pol-info-sec.md', id: 'pol-info-sec', type: 'policy', title: 'Information Security', description: 'Top-level principles.', status: 'active', owner: 'role-owner', domains: ['grc'], related: ['std-access-control'], last_reviewed: '2026-01-01', next_review: '2020-01-01',
+      migrated_from: [{ url: 'https://docs.example.com/original-policy', date: '2026-12-02' }] },
     { path: 'standards/std-access-control.md', id: 'std-access-control', type: 'standard', title: 'Access Control', description: 'How access is granted.', status: 'active', owner: 'role-owner', domains: ['iam'], capabilities: ['iam.idp'], systems: ['okta'], last_reviewed: '2026-01-01', next_review: '2030-01-01', requirements: [
       { ref: '1.2', text: 'Every user has a unique account.', frameworks: { pci_dss: ['8'] },
         how_demonstrated: 'Quarterly export of every account from the identity provider.',
@@ -790,6 +791,22 @@ describe('Document', () => {
     const { navigateDoc } = await import('../modules/views/doc.js');
     navigateDoc('roles/role-owner.md');
     expect(document.querySelector('#main .conn')).toBeNull();
+    expect(errors).toEqual([]);
+  });
+
+  it('says where a migrated document came from, under Source and with no banner', async () => {
+    const { navigateDoc } = await import('../modules/views/doc.js');
+    navigateDoc('policies/pol-info-sec.md');
+    const row = document.querySelector('#right .migrated-from');
+    expect(row).not.toBeNull();
+    expect(row.textContent).toContain('Migrated from');
+    expect(row.textContent).toContain('2026-12-02');
+    expect(row.querySelector('a').getAttribute('href')).toBe('https://docs.example.com/original-policy');
+    // Below the Source heading, not above it: it is where the file comes from.
+    const headings = [...document.querySelectorAll('#right h2')].map((h) => h.textContent);
+    expect(headings[headings.length - 1]).toBe('Source');
+    // source_of_truth means the original still rules; after a migration it does not.
+    expect(document.querySelector('#main .doc-banner-source')).toBeNull();
     expect(errors).toEqual([]);
   });
 

@@ -66,6 +66,14 @@ is met. Declared once in `program/model/evidence.yml`, with an id and the
 folder where it is kept; a requirement points at it by id. The record lives
 here; the bulk does not, and no binary is committed.
 
+**Source of truth.** `source_of_truth:` on a document: the original lives
+elsewhere and still rules; the document here is a record of it, and the
+dashboard says so in a banner.
+
+**Migrated from.** `migrated_from:` on a document: the original it was brought
+over from, with the day. The opposite of a source of truth: after the
+migration the copy here rules, so there is no banner, only a row under Source.
+
 **Evidence state.** `program/model/evidence-state.yml`: the day each evidence
 was last collected, keyed by its id. The only part of evidence that changes
 every period, written by `kilagen update evidence`.
