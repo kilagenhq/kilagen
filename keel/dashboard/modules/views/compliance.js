@@ -177,6 +177,28 @@ function evidenceCell(keys) {
   return cell;
 }
 
+/* The sections beneath a clause, each marked by whether a requirement maps
+   to it. The clause is mapped when any of them is, so this is what says which
+   part of it is answered — the level an assessor asks for evidence by. */
+function sectionLine(sections, clauseNames) {
+  const refs = Object.keys(sections || {});
+  if (!refs.length) return null;
+  refs.sort(function(a, b) { return a.localeCompare(b, undefined, { numeric: true }); });
+  const reached = refs.filter(function(ref) { return sections[ref].coverage === 'mapped'; }).length;
+  const line = mk('div', 'clause-sections');
+  line.appendChild(mk('span', 'clause-sections-count', reached + ' of ' + refs.length + ' sections'));
+  refs.forEach(function(ref) {
+    const mapped = sections[ref].coverage === 'mapped';
+    const tag = mk('span', 'clause-section' + (mapped ? ' clause-section-mapped' : ''), ref);
+    const named = clauseNames[ref];
+    const keys = sections[ref].requirements || [];
+    tag.title = ref + (named && named.name ? ' ' + named.name : '')
+      + (mapped ? ' \u2014 ' + keys.join(', ') : ' \u2014 nothing mapped to this section');
+    line.appendChild(tag);
+  });
+  return line;
+}
+
 function clauseTable(container, refs, clauseNames) {
   const table = mk('table', 'compliance-table');
   const head = mk('tr');
@@ -194,6 +216,8 @@ function clauseTable(container, refs, clauseNames) {
     const named = clauseNames[item.ref];
     if (named && named.name) clauseCell.appendChild(mk('span', 'clause-name', named.name));
     if (named && named.description) clauseCell.title = named.description;
+    const parts = sectionLine(entry.sections, clauseNames);
+    if (parts) clauseCell.appendChild(parts);
     row.appendChild(clauseCell);
 
     row.appendChild(requirementCell(entry.requirements || []));
@@ -433,10 +457,12 @@ function renderDetail(fw) {
 
   const clauseNames = {};
   const groups = m.groups || [];
-  groups.forEach(function(g) {
-    (g.clauses || []).forEach(function(c) { clauseNames[c.ref] = c; });
-  });
-  (m.clauses || []).forEach(function(c) { clauseNames[c.ref] = c; });
+  const nameClause = function(c) {
+    clauseNames[c.ref] = c;
+    (c.sections || []).forEach(function(s) { clauseNames[s.ref] = s; });
+  };
+  groups.forEach(function(g) { (g.clauses || []).forEach(nameClause); });
+  (m.clauses || []).forEach(nameClause);
 
   const entriesFor = function(refs) {
     return refs.filter(inScope).map(function(ref) { return { ref: ref, entry: clauses[ref] }; });

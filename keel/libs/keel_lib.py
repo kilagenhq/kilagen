@@ -532,6 +532,7 @@ def _parse_framework_file(path: Path) -> dict | None:
         clauses = None
 
     refs: list[str] = []
+    sections: dict[str, list[str]] = {}
     meta_groups = []
     if groups:
         for group in groups:
@@ -540,6 +541,7 @@ def _parse_framework_file(path: Path) -> dict | None:
                 continue
             group_refs = _clause_refs(group.get("clauses"))
             refs.extend(group_refs)
+            sections.update(_clause_sections(group.get("clauses")))
             meta_groups.append({
                 "id": group.get("id", ""),
                 "name": group.get("name", ""),
@@ -550,6 +552,7 @@ def _parse_framework_file(path: Path) -> dict | None:
             })
     else:
         refs = _clause_refs(clauses)
+        sections.update(_clause_sections(clauses))
 
     meta = {
         "name": data.get("name", ""),
@@ -560,7 +563,16 @@ def _parse_framework_file(path: Path) -> dict | None:
     }
     if not meta_groups:
         meta["clauses"] = _clause_entries(clauses)
-    return {"meta": meta, "refs": refs}
+    return {"meta": meta, "refs": refs, "sections": sections}
+
+
+def _clause_sections(clauses) -> dict[str, list[str]]:
+    """``{clause_ref: [section refs]}`` for the clauses that have sections."""
+    found: dict[str, list[str]] = {}
+    for c in clauses or []:
+        if isinstance(c, dict) and isinstance(c.get("ref"), str) and isinstance(c.get("clauses"), list):
+            found[c["ref"]] = _clause_refs(c["clauses"])
+    return found
 
 
 def _clause_entries(clauses) -> list[dict]:
@@ -571,8 +583,11 @@ def _clause_entries(clauses) -> list[dict]:
             ref = c.get("ref")
             if not isinstance(ref, str) or not ref:
                 continue
-            entries.append({"ref": ref, "name": c.get("name", ""),
-                            "description": c.get("description", "")})
+            entry = {"ref": ref, "name": c.get("name", ""),
+                     "description": c.get("description", "")}
+            if isinstance(c.get("clauses"), list):
+                entry["sections"] = _clause_entries(c["clauses"])
+            entries.append(entry)
         elif isinstance(c, str):
             entries.append({"ref": c, "name": "", "description": ""})
         else:
@@ -629,6 +644,19 @@ def load_framework_vocab(frameworks_dir: Path | None = None,
         parsed = _parse_framework_file(path)
         vocab[fw_id] = parsed["refs"] if parsed else []
     return vocab
+
+
+def load_framework_sections(frameworks_dir: Path | None = None,
+                            shipped_dir: Path | None = None) -> dict[str, dict[str, list[str]]]:
+    """The sections beneath each clause: ``{framework_id: {clause_ref: [section refs]}}``.
+
+    Kept out of ``load_framework_vocab`` on purpose: the clause list is the
+    denominator, and a section is never counted on its own. A requirement may
+    map to a section, and its clause is mapped when it does.
+    """
+    return {fw_id: (parsed["sections"] if parsed else {})
+            for fw_id, path in framework_files(frameworks_dir, shipped_dir).items()
+            for parsed in [_parse_framework_file(path)]}
 
 
 def load_framework_meta(frameworks_dir: Path | None = None,

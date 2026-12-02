@@ -10,15 +10,29 @@
 #
 # The twelve top-level requirement titles are unchanged from v4.0. What changed
 # is beneath them — dated future-requirements became effective, and a number of
-# sub-requirements were clarified — which is exactly the level this file does
-# not pin, and exactly why the edition still needs its own id.
+# sub-requirements were clarified — which is why the edition needs its own id.
+#
+# Beneath each requirement are its sections (10.1 to 10.7), the level assessors
+# ask for evidence by. The denominator is still the twelve: a section counts
+# towards its requirement and never on its own (adr-framework-sections), so no
+# figure computed before the sections were added moves. A section's name is a
+# short label in our own words, not the published title: the numbering is the
+# identifier, and the wording lives behind `resources`.
+#
+# Appendix A1 applies only to multi-tenant service providers, so it is its own
+# id, `pci_dss_4_0_1_a1`, declared in config.yml by a program it applies to.
 
 name: PCI DSS v4.0.1
 description: >
   The Payment Card Industry Data Security Standard. It applies to any
   organisation that stores, processes or transmits cardholder data, and it is
   contractual rather than legal — the card brands and acquirers require it.
-granularity: The twelve top-level requirements of v4.0.1. Map at sub-requirement level (8.3.1) by overriding this file with the full set.
+granularity: >
+  The twelve top-level requirements of v4.0.1, each with its sections (10.1 to 10.7) beneath it.
+  Coverage counts the twelve; a requirement is mapped when it, or any of its sections, is.
+  Map to a section (10.4) to say which part a requirement answers. Section names are short
+  labels in our own words, not the published titles. Appendix A1 is its own id,
+  pci_dss_4_0_1_a1. Map deeper (8.3.1) by overriding this file.
 
 resources:
   - name: PCI DSS v4.0.1 document library
@@ -33,51 +47,189 @@ groups:
       - ref: "1"
         name: Install and Maintain Network Security Controls
         description: Segment the cardholder data environment and control what may reach it.
+        clauses:
+          - ref: "1.1"
+            name: Network security processes and roles
+          - ref: "1.2"
+            name: Network security control configuration
+          - ref: "1.3"
+            name: Access to and from the CDE
+          - ref: "1.4"
+            name: Trusted and untrusted network connections
+          - ref: "1.5"
+            name: Devices bridging untrusted networks and the CDE
       - ref: "2"
         name: Apply Secure Configurations to All System Components
         description: No vendor defaults, and a documented configuration standard per component type.
+        clauses:
+          - ref: "2.1"
+            name: Secure configuration processes and roles
+          - ref: "2.2"
+            name: Secure configuration of system components
+          - ref: "2.3"
+            name: Wireless environments
   - id: "data"
     name: Protect Account Data
     clauses:
       - ref: "3"
         name: Protect Stored Account Data
         description: Keep as little account data as possible, and render what is kept unreadable.
+        clauses:
+          - ref: "3.1"
+            name: Stored account data processes and roles
+          - ref: "3.2"
+            name: Minimal storage of account data
+          - ref: "3.3"
+            name: Sensitive authentication data after authorization
+          - ref: "3.4"
+            name: Display and copying of full PAN
+          - ref: "3.5"
+            name: PAN protection where it is stored
+          - ref: "3.6"
+            name: Keys that protect stored account data
+          - ref: "3.7"
+            name: Key lifecycle management
       - ref: "4"
         name: Protect Cardholder Data with Strong Cryptography During Transmission Over Open, Public Networks
         description: Encrypt cardholder data whenever it crosses a network you do not control.
+        clauses:
+          - ref: "4.1"
+            name: Transmission protection processes and roles
+          - ref: "4.2"
+            name: PAN protection in transit
   - id: "vuln"
     name: Maintain a Vulnerability Management Program
     clauses:
       - ref: "5"
         name: Protect All Systems and Networks from Malicious Software
         description: Anti-malware where it is warranted, kept current and verifiable.
+        clauses:
+          - ref: "5.1"
+            name: Anti-malware processes and roles
+          - ref: "5.2"
+            name: Malware prevention and detection
+          - ref: "5.3"
+            name: Anti-malware operation and monitoring
+          - ref: "5.4"
+            name: Anti-phishing
       - ref: "6"
         name: Develop and Maintain Secure Systems and Software
         description: Patching, secure development, and change control over the payment software.
+        clauses:
+          - ref: "6.1"
+            name: Secure systems and software processes and roles
+          - ref: "6.2"
+            name: Secure development of bespoke and custom software
+          - ref: "6.3"
+            name: Vulnerability identification and remediation
+          - ref: "6.4"
+            name: Public-facing web applications
+          - ref: "6.5"
+            name: Change management
   - id: "access"
     name: Implement Strong Access Control Measures
     clauses:
       - ref: "7"
         name: Restrict Access to System Components and Cardholder Data by Business Need to Know
         description: Least privilege, decided by role rather than by request.
+        clauses:
+          - ref: "7.1"
+            name: Access restriction processes and roles
+          - ref: "7.2"
+            name: Access definition and assignment
+          - ref: "7.3"
+            name: Access control systems
       - ref: "8"
         name: Identify Users and Authenticate Access to System Components
         description: A unique identity per person and authentication strong enough for what it reaches.
+        clauses:
+          - ref: "8.1"
+            name: Identification and authentication processes and roles
+          - ref: "8.2"
+            name: User identification and the account lifecycle
+          - ref: "8.3"
+            name: Strong authentication
+          - ref: "8.4"
+            name: Multi-factor authentication into the CDE
+          - ref: "8.5"
+            name: Configuration of MFA systems
+          - ref: "8.6"
+            name: Application and system accounts
       - ref: "9"
         name: Restrict Physical Access to Cardholder Data
         description: Physical controls over facilities, media and devices that touch account data.
+        clauses:
+          - ref: "9.1"
+            name: Physical access processes and roles
+          - ref: "9.2"
+            name: Entry to facilities and systems
+          - ref: "9.3"
+            name: Personnel and visitor access
+          - ref: "9.4"
+            name: Media with cardholder data
+          - ref: "9.5"
+            name: Point-of-interaction devices
   - id: "monitor"
     name: Regularly Monitor and Test Networks
     clauses:
       - ref: "10"
         name: Log and Monitor All Access to System Components and Cardholder Data
         description: Audit logs that exist, are protected, and are actually reviewed.
+        clauses:
+          - ref: "10.1"
+            name: Logging and monitoring processes and roles
+          - ref: "10.2"
+            name: Audit log generation
+          - ref: "10.3"
+            name: Audit log protection
+          - ref: "10.4"
+            name: Audit log review
+          - ref: "10.5"
+            name: Audit log retention
+          - ref: "10.6"
+            name: Time synchronization
+          - ref: "10.7"
+            name: Failures of critical security controls
       - ref: "11"
         name: Test Security of Systems and Networks Regularly
         description: Scanning, penetration testing and detection of unauthorised change.
+        clauses:
+          - ref: "11.1"
+            name: Security testing processes and roles
+          - ref: "11.2"
+            name: Wireless access points
+          - ref: "11.3"
+            name: Vulnerability scanning
+          - ref: "11.4"
+            name: Penetration testing
+          - ref: "11.5"
+            name: Intrusion and file change detection
+          - ref: "11.6"
+            name: Payment page change detection
   - id: "policy"
     name: Maintain an Information Security Policy
     clauses:
       - ref: "12"
         name: Support Information Security with Organizational Policies and Programs
         description: The governance half — policy, risk assessment, training, third parties and incident response.
+        clauses:
+          - ref: "12.1"
+            name: Information security policy
+          - ref: "12.2"
+            name: Acceptable use of end-user technologies
+          - ref: "12.3"
+            name: Risk identification and management
+          - ref: "12.4"
+            name: PCI DSS compliance management
+          - ref: "12.5"
+            name: PCI DSS scope
+          - ref: "12.6"
+            name: Security awareness
+          - ref: "12.7"
+            name: Personnel screening
+          - ref: "12.8"
+            name: Third-party service provider risk
+          - ref: "12.9"
+            name: "Support for customers' compliance (service providers)"
+          - ref: "12.10"
+            name: Incident response

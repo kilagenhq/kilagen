@@ -37,6 +37,7 @@ from .keel_lib import (
     extract_frontmatter,
     get_warnings,
     load_config,
+    load_framework_sections,
     load_framework_vocab,
     reset_warnings,
     scan_documents,
@@ -434,6 +435,25 @@ def validate_framework_vocab(schema: dict) -> list[str]:
         shipped = path.parent == keel_lib.SHIPPED_FRAMEWORKS
         where = f"keel/content/frameworks/{path.name}" if shipped else f"program/model/frameworks/{path.name}"
         errors.extend(_schema_errors(data, schema, where))
+        errors.extend(_section_errors(path, where))
+    return errors
+
+
+def _section_errors(path, where: str) -> list[str]:
+    """A section's ref starts with its clause's ref and a dot, and none repeats."""
+    parsed = keel_lib._parse_framework_file(path)
+    if not parsed:
+        return []
+    errors: list[str] = []
+    seen = set(parsed["refs"])
+    for clause, sections in parsed["sections"].items():
+        for ref in sections:
+            if not ref.startswith(clause + "."):
+                errors.append(f"  {where}: section '{ref}' is under clause '{clause}' "
+                              f"but its ref does not start with '{clause}.'")
+            if ref in seen:
+                errors.append(f"  {where}: '{ref}' appears twice")
+            seen.add(ref)
     return errors
 
 
@@ -506,6 +526,9 @@ def validate_framework_coverage_refs() -> list[str]:
     """
     config_ids = set(config_framework_ids(load_config()))
     vocab = load_framework_vocab()
+    # A section (10.4) is as good a target as its clause (10).
+    for fw_id, by_clause in load_framework_sections().items():
+        vocab[fw_id] = list(vocab.get(fw_id, [])) + [s for refs in by_clause.values() for s in refs]
     errors: list[str] = []
     for r in scan_framework_mappings(scan_documents()):
         fw, clause = r["fw"], r["clause"]

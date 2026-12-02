@@ -69,6 +69,28 @@
           "properties": {
             "ref": { "type": "string", "minLength": 1 },
             "name": { "type": "string", "minLength": 1 },
+            "description": { "type": "string", "minLength": 1 },
+            "clauses": {
+              "type": "array",
+              "description": "The clause's sections (10.1 to 10.7 under 10), one level deep. A requirement may map to a section or to the clause itself; coverage counts the clause, which is mapped when it or any of its sections is. Each section's ref starts with the clause's ref and a dot.",
+              "items": { "$ref": "#/$defs/section" },
+              "minItems": 1
+            }
+          },
+          "required": ["ref"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "section": {
+      "description": "A section beneath a clause: the bare ref, or the ref with a short name. No deeper level: a section has no sections of its own.",
+      "oneOf": [
+        { "type": "string", "minLength": 1 },
+        {
+          "type": "object",
+          "properties": {
+            "ref": { "type": "string", "minLength": 1 },
+            "name": { "type": "string", "minLength": 1 },
             "description": { "type": "string", "minLength": 1 }
           },
           "required": ["ref"],

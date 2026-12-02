@@ -25,7 +25,7 @@ from pathlib import Path
 from . import keel_lib
 from .generate_coverage import build_coverage, build_requirement_state, summarize
 from .keel_lib import (TYPES, extract_frontmatter, load_framework_meta,
-                       load_framework_vocab, scan_all)
+                       load_framework_sections, load_framework_vocab, scan_all)
 
 # Framework material the dashboard deep-links into. The site layout is flat on
 # purpose and is not the package layout: the dashboard resolves this material
@@ -248,7 +248,7 @@ def main() -> int:
         for warning in late:
             print(f"  {warning}", file=sys.stderr)
         return 1
-    coverage = build_coverage(data["config"], data["documents"], vocab)
+    coverage = build_coverage(data["config"], data["documents"], vocab, load_framework_sections())
     requirements = build_requirement_state(data["documents"])
     counts = summarize(coverage)
     print(", ".join(f"{fw} {c['mapped']}/{c['clauses']} mapped" for fw, c in counts.items()) or "no frameworks")

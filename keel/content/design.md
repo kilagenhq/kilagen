@@ -124,6 +124,7 @@ The narrative above never grows. Every new decision about the framework is born 
 | [adr-revision-history](adrs/adr-revision-history.md) | A document's revisions and its origin are frontmatter, written by hand; a table only grows, checked against the base branch. |
 | [adr-requirement-scope](adrs/adr-requirement-scope.md) | A requirement's scope is one id from an optional vocabulary, inherited from its heading by numbering. |
 | [adr-policy-objectives](adrs/adr-policy-objectives.md) | A policy numbers its objectives; a standard or one of its headings implements one, checked and counted on the policy's page. |
+| [adr-framework-sections](adrs/adr-framework-sections.md) | A clause may list its sections; a mapping to one counts towards the clause, and the denominator does not move. |
 | [adr-one-document](adrs/adr-one-document.md) | A standard reads as one document in a fixed order: history, body, requirements; the working view stays a tab. |
 
 ## Related files

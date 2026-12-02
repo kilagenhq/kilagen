@@ -30,6 +30,7 @@ EXPECTED = {
     "nist_csf",
     "pci_dss",
     "pci_dss_4_0_1",
+    "pci_dss_4_0_1_a1",
     "iso_27001",
     "iso_27017",
     "iso_27018",
@@ -85,7 +86,8 @@ class CatalogueTests(unittest.TestCase):
         self.assertEqual(counts, {
             "cis_v8": 18,            # the 18 Controls; the 153 safeguards are a level down
             "hipaa_security": 22,    # the standards of 45 CFR Part 164 Subpart C
-            "pci_dss_4_0_1": 12,     # same twelve as 4.0; what changed is beneath them
+            "pci_dss_4_0_1": 12,     # same twelve as 4.0; the sections beneath them count towards them
+            "pci_dss_4_0_1_a1": 1,   # Appendix A1, for multi-tenant service providers only
             "nist_csf": 22,    # CSF 2.0 categories
             "pci_dss": 12,     # top-level requirements
             "iso_27001": 93,   # Annex A, 2022 edition

@@ -74,7 +74,7 @@ const REGISTRY = {
     { path: 'standards/std-access-control.md', id: 'std-access-control', type: 'standard', title: 'Access Control', description: 'How access is granted.', status: 'active', owner: 'role-owner', domains: ['iam'], capabilities: ['iam.idp'], systems: ['okta'], last_reviewed: '2026-01-01', next_review: '2030-01-01', requirements: [
       /* A heading: it groups what follows and is counted, mapped and proven nowhere. */
       { ref: '1', title: 'Accounts', implements: 'pol-info-sec#1' },
-      { ref: '1.2', text: 'Every user has a unique account.', frameworks: { pci_dss: ['8'] },
+      { ref: '1.2', text: 'Every user has a unique account.', frameworks: { pci_dss: ['8.2'] },
         how_demonstrated: 'Quarterly export of every account from the identity provider.',
         evidence: ['account-inventory', 'account-inventory-archive'] },
       /* No frameworks and no evidence: the em dash in the mapping matrix and
@@ -91,7 +91,8 @@ const REGISTRY = {
   coverage: {
     pci_dss: {
       7: { coverage: 'unmapped', posture: 'not-assessed', requirements: [], gaps: [], exceptions: [] },
-      8: { coverage: 'mapped', requirements: ['std-access-control#1.2'], gaps: ['gap-shared-accounts'], exceptions: ['exc-batch-account'] },
+      8: { coverage: 'mapped', requirements: ['std-access-control#1.2'], gaps: ['gap-shared-accounts'], exceptions: ['exc-batch-account'],
+           sections: { '8.2': { coverage: 'mapped', requirements: ['std-access-control#1.2'] }, '8.3': { coverage: 'unmapped', requirements: [] } } },
     },
   },
   objectives: {
@@ -100,7 +101,7 @@ const REGISTRY = {
     'pol-info-sec#2': { policy: 'pol-info-sec', ref: '2', text: 'Access to data is logged.', implemented_by: [] },
   },
   requirements: {
-    'std-access-control#1.2': { standard: 'std-access-control', ref: '1.2', text: 'Every user has a unique account.', frameworks: { pci_dss: ['8'] }, gaps: ['gap-shared-accounts'], exceptions: ['exc-batch-account'] },
+    'std-access-control#1.2': { standard: 'std-access-control', ref: '1.2', text: 'Every user has a unique account.', frameworks: { pci_dss: ['8.2'] }, gaps: ['gap-shared-accounts'], exceptions: ['exc-batch-account'] },
     'std-access-control#1.3': { standard: 'std-access-control', ref: '1.3', scope: 'cde', text: 'Administrative access is time-bound and approved:\n\n- granted for one working day at most\n- approved by the system owner', gaps: [], exceptions: [] },
   },
   collectors: {
@@ -118,7 +119,8 @@ const REGISTRY = {
       granularity: 'The twelve top-level requirements.',
       resources: [{ name: 'PCI SSC document library', url: 'https://www.pcisecuritystandards.org/document_library/' }],
       groups: [
-        { id: 'access', name: 'Implement Strong Access Control Measures', description: 'Least privilege.', color: '#5b7fa6', center: false, clauses: [{ ref: '7', name: 'Restrict Access', description: '' }, { ref: '8', name: 'Identify Users', description: '' }] },
+        { id: 'access', name: 'Implement Strong Access Control Measures', description: 'Least privilege.', color: '#5b7fa6', center: false, clauses: [{ ref: '7', name: 'Restrict Access', description: '' }, { ref: '8', name: 'Identify Users', description: '',
+          sections: [{ ref: '8.2', name: 'Accounts', description: '' }, { ref: '8.3', name: 'Authentication', description: '' }] }] },
       ],
       source: 'shipped',
     },
@@ -576,6 +578,51 @@ describe('Compliance', () => {
     // A standard maps at requirement level; it belongs in the table, not here.
     expect(document.querySelector('#main .fw-tagged').textContent).not.toContain('Access Control');
     expect(errors).toEqual([]);
+  });
+});
+
+describe('Sections beneath a clause', () => {
+  it('shows which sections of a clause a requirement reaches, by name', async () => {
+    const { renderCompliance } = await import('../modules/views/compliance.js');
+    location.hash = 'compliance/pci_dss';
+    renderCompliance('pci_dss');
+    const row = mappedRow();
+    expect(row.querySelector('.clause-sections-count').textContent).toBe('1 of 2 sections');
+    const tags = [...row.querySelectorAll('.clause-section')];
+    expect(tags.map((t) => t.textContent)).toEqual(['8.2', '8.3']);
+    expect(tags[0].classList.contains('clause-section-mapped')).toBe(true);
+    expect(tags[0].title).toContain('8.2 Accounts');
+    expect(tags[0].title).toContain('std-access-control#1.2');
+    expect(tags[1].title).toContain('nothing mapped');
+    expect(errors).toEqual([]);
+  });
+
+  it('draws a requirement mapped to a section as that section, in Mappings and on its record', async () => {
+    await openStandard('mappings');
+    const chips = [...document.querySelectorAll('#main .mapping-cell')].map((c) => c.textContent);
+    expect(chips).toContain('8.2');
+    await openStandard('requirements');
+    expect(document.querySelector('#main #req-1_2 .req-map-clauses').textContent).toBe('8.2');
+    expect(errors).toEqual([]);
+  });
+
+  it('lists in the audit pack which section each requirement answers', async () => {
+    const { renderAudit } = await import('../modules/views/audit.js');
+    renderAudit('pci_dss');
+    const items = [...document.querySelectorAll('#main .audit-clause-sections li')];
+    expect(items.map((li) => li.querySelector('.audit-section-ref').textContent)).toEqual(['8.2', '8.3']);
+    expect(items[0].textContent).toContain('Accounts');
+    expect(items[0].textContent).toContain('std-access-control#1.2');
+    expect(items[1].className).toBe('audit-section-unmapped');
+    expect(errors).toEqual([]);
+  });
+
+  it('draws no section line for a clause without sections', async () => {
+    const { renderCompliance } = await import('../modules/views/compliance.js');
+    location.hash = 'compliance/pci_dss';
+    renderCompliance('pci_dss');
+    const seven = [...document.querySelectorAll('#main .compliance-table tr')].find((r) => r.classList.contains('clause-unmapped'));
+    expect(seven.querySelector('.clause-sections')).toBeNull();
   });
 });
 
@@ -1392,7 +1439,7 @@ describe('The requirement record', () => {
     // said seven times and the clause said once.
     const names = [...maps.querySelectorAll('.req-map-fw')].map((e) => e.textContent);
     expect(names).toEqual(['PCI DSS v4.0']);
-    expect([...maps.querySelectorAll('.req-clause')].map((e) => e.textContent)).toEqual(['8']);
+    expect([...maps.querySelectorAll('.req-clause')].map((e) => e.textContent)).toEqual(['8.2']);
   });
 
   it('sends a clause to its framework, already cut to this standard', async () => {

@@ -1,0 +1,31 @@
+# PCI DSS v4.0.1, Appendix A1 — shipped with kilagen.
+#
+# The additional requirements for multi-tenant service providers. Its own id
+# rather than a thirteenth clause of `pci_dss_4_0_1`, because it applies only
+# to a provider that hosts several customers: a program it applies to declares
+# both ids in config.yml, and every other program's PCI figure stays out of
+# thirteen with a clause it can never map (adr-framework-sections).
+#
+# Reference-not-copy, as for the main file: the number, a short label in our
+# own words, and the normative text behind `resources`.
+
+name: PCI DSS v4.0.1 Appendix A1
+description: >
+  The additional PCI DSS requirements for multi-tenant service providers: a
+  provider hosting several customers keeps each one's environment and data
+  apart, and supports their logging and incident response.
+granularity: The single requirement A1, with its sections A1.1 and A1.2. Coverage counts A1.
+
+resources:
+  - name: PCI DSS v4.0.1 document library
+    url: https://www.pcisecuritystandards.org/document_library/
+
+clauses:
+  - ref: "A1"
+    name: Additional Requirements for Multi-Tenant Service Providers
+    description: Keep each customer's environment and data apart, and support their logging and incident response.
+    clauses:
+      - ref: "A1.1"
+        name: Separation of customer environments
+      - ref: "A1.2"
+        name: Logging and incident response for customers

@@ -34,7 +34,8 @@ class CoveragePostureTests(unittest.TestCase):
     def test_coverage_asserts_no_compliance_judgment(self):
         documents = keel_lib.scan_documents()
         coverage = build_coverage(keel_lib.load_config(), documents,
-                                  keel_lib.load_framework_vocab())
+                                  keel_lib.load_framework_vocab(),
+                                  keel_lib.load_framework_sections())
         declared = keel_lib.config_framework_ids(keel_lib.load_config())
         if not coverage:
             # Skip only when nothing is in scope. When frameworks *are*

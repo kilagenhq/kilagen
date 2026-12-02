@@ -189,7 +189,8 @@ vocabulary is an error, and `kilagen check` lists the ids it does know.
 | `iso_27001` | ISO/IEC 27001:2022 | 93 Annex A controls |
 | `soc2` | SOC 2 Trust Services Criteria | 38 criteria: 33 Common Criteria plus A1 and C1 |
 | `iso_27017` | ISO/IEC 27017:2015 | the 7 cloud-specific CLD controls |
-| `pci_dss_4_0_1` | PCI DSS v4.0.1 | the 12 top-level requirements |
+| `pci_dss_4_0_1` | PCI DSS v4.0.1 | the 12 top-level requirements, each with its sections (10.1 to 10.7) |
+| `pci_dss_4_0_1_a1` | PCI DSS v4.0.1 Appendix A1 | A1, with A1.1 and A1.2: multi-tenant service providers only |
 | `cis_v8` | CIS Critical Security Controls v8 | the 18 top-level Controls |
 | `hipaa_security` | HIPAA Security Rule | the 22 standards of 45 CFR Part 164 Subpart C |
 | `iso_27018` | ISO/IEC 27018:2019 | 25 Annex A controls |
@@ -198,6 +199,18 @@ Each file records its own granularity, because the denominator is half of any
 coverage figure. **The id is the edition**: when a publisher issues a new one it
 becomes a new id, never an edit of an existing list — a coverage figure someone
 published must not move underneath them.
+
+A clause may carry its **sections**, one level beneath it: `pci_dss_4_0_1`
+ships 10.1 to 10.7 under 10, and the same for the other eleven. A requirement
+maps to a section to say which part of the clause it answers, or to the clause
+itself as before. The sections never enter the denominator: a clause is mapped
+when it, or any of its sections, is, and its row in Compliance shows which
+sections are reached. Adding sections to an edition therefore moves no figure.
+
+```yaml
+    frameworks:
+      pci_dss_4_0_1: ["10.4"]     # counts towards requirement 10
+```
 
 ### Overriding one, or adding your own
 

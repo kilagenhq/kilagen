@@ -63,6 +63,10 @@ apply everywhere, as an id from `program/model/scopes.yml` (`cde`). On a
 heading it covers the requirements numbered under it. Not to be confused with a
 framework being *in scope*, which is `config.yml`.
 
+**Section (of a clause).** A level beneath a framework clause, such as 10.4
+under PCI DSS 10. A requirement may map to it; it counts towards its clause
+and never on its own.
+
 **Lens.** A computed projection of the same documents for one audience —
 Program, Domains, Compliance (with Evidence), Schedule, Doc. The repository is
 neutral; nobody navigates folders.

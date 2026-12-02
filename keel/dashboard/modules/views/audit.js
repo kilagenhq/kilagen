@@ -186,10 +186,12 @@ export function renderAudit(fw) {
   const refs = Object.keys(clauses);
   const names = {};
   const m = (state.frameworks && state.frameworks[fw]) || {};
-  (m.groups || []).forEach(function(g) {
-    (g.clauses || []).forEach(function(c) { names[c.ref] = c; });
-  });
-  (m.clauses || []).forEach(function(c) { names[c.ref] = c; });
+  const nameClause = function(c) {
+    names[c.ref] = c;
+    (c.sections || []).forEach(function(s) { names[s.ref] = s; });
+  };
+  (m.groups || []).forEach(function(g) { (g.clauses || []).forEach(nameClause); });
+  (m.clauses || []).forEach(nameClause);
 
   refs.forEach(function(ref) {
     const entry = clauses[ref];
@@ -202,6 +204,23 @@ export function renderAudit(fw) {
     section.appendChild(head);
     if (named && named.description) {
       section.appendChild(mk('p', 'audit-clause-desc', String(named.description).trim()));
+    }
+    /* The level an assessor asks for evidence by: which section of the clause
+       each requirement below answers, and which sections nothing answers. */
+    const parts = Object.keys(entry.sections || {});
+    if (parts.length) {
+      parts.sort(function(a, b) { return a.localeCompare(b, undefined, { numeric: true }); });
+      const list = mk('ul', 'audit-clause-sections');
+      parts.forEach(function(part) {
+        const sec = entry.sections[part];
+        const item = mk('li', sec.coverage === 'mapped' ? 'audit-section-mapped' : 'audit-section-unmapped');
+        item.appendChild(mk('span', 'audit-section-ref', part));
+        if (names[part] && names[part].name) item.appendChild(mk('span', 'audit-section-name', names[part].name));
+        item.appendChild(mk('span', 'audit-section-by', sec.coverage === 'mapped'
+          ? (sec.requirements || []).join(', ') : 'nothing maps to this section'));
+        list.appendChild(item);
+      });
+      section.appendChild(list);
     }
 
     const requirements = entry.requirements || [];
