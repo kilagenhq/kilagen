@@ -269,6 +269,18 @@ class HistoryAgainstBaseTests(ProgramTestCase):
         code, out = self.run_check("plain")
         self.assertEqual(code, 0, out)
 
+    def test_an_entry_the_base_gained_after_the_fork_is_not_blamed_on_the_branch(self):
+        _git("checkout", "-q", "main", cwd=self.repo)
+        self.edit("standards/std-access-control.md", 'version: "1.2"\nhistory:\n',
+                  'version: "1.3"\nhistory:\n  - version: "1.3"\n    date: 2026-12-10\n'
+                  '    change: Retention shortened.\n')
+        _git("commit", "-qam", "base moves on", cwd=self.repo)
+        _git("checkout", "-q", "change", cwd=self.repo)
+        self.edit("standards/std-access-control.md", "# Access Control\n",
+                  "# Access Control\n\nA sentence the branch adds.\n")
+        code, out = self.run_check()
+        self.assertEqual(code, 0, out)
+
     def test_no_base_skips_and_says_so(self):
         with mock.patch.dict(os.environ, {"GITHUB_BASE_REF": ""}):
             code, out = self.run_check(None)

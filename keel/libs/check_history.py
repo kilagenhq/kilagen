@@ -11,7 +11,7 @@ of a pull request.
 
 So this check compares every document with its copy on the base:
 
-  1. Entries that existed on the base are still there, unchanged, at the
+  1. Entries that existed where the branch left the base are still there, unchanged, at the
      bottom of the table. History is appended to, never edited.
   2. When ``version`` or ``last_reviewed`` changed, at least one entry was
      added on top.
@@ -71,7 +71,7 @@ def _frontmatter_of(text: str) -> dict | None:
 
 def base_frontmatter(base: str, rel: str) -> dict | None:
     """The document's frontmatter on the base, or None when it did not exist."""
-    shown = _git("show", f"{base}:{rel}")
+    shown = _git("show", f"{base}:./{rel}")  # ./ : relative to the program, not the git root
     if shown.returncode != 0:
         return None
     return _frontmatter_of(shown.stdout.lstrip("﻿"))
@@ -104,8 +104,20 @@ def compare(rel: str, base: str, before: dict, after: dict) -> list[str]:
     return errors
 
 
-def collect(base: str) -> list[str]:
+def fork_point(ref: str) -> str:
+    """Where this branch left ``ref``: what the branch is compared with.
+
+    Comparing with the tip of the base would blame the branch for entries the
+    base gained after it forked. Inside a pull request on GitHub, HEAD is the
+    merge commit and the fork point is the tip itself.
+    """
+    found = _git("merge-base", ref, "HEAD")
+    return found.stdout.strip() if found.returncode == 0 and found.stdout.strip() else ref
+
+
+def collect(base: str, label: str | None = None) -> list[str]:
     """Every document's table compared with its copy on ``base``."""
+    label = label or base
     errors: list[str] = []
     for path in keel_lib.document_files():
         after = keel_lib.extract_frontmatter(path)
@@ -115,7 +127,7 @@ def collect(base: str) -> list[str]:
         before = base_frontmatter(base, rel)
         if before is None:
             continue  # new on this branch: nothing to compare with
-        errors.extend(compare(rel, base, before, after))
+        errors.extend(compare(rel, label, before, after))
     return errors
 
 
@@ -131,7 +143,7 @@ def main(base: str | None = None) -> int:
         print(f"  FAILED — the base '{ref}' does not resolve to a commit here. "
               "Fetch it first (actions/checkout needs fetch-depth: 0).")
         return 1
-    errors = collect(ref)
+    errors = collect(fork_point(ref), ref)
     if errors:
         print(f"  FAILED — {len(errors)} revision table(s) not kept, compared with {ref}:\n")
         for line in errors:
