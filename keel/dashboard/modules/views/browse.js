@@ -1,5 +1,5 @@
 import { mk, mkClickable, mkIcon, mkEmpty, formatRoles, th, makeSortable } from '../dom.js';
-import { state, docsOfType, derivedState } from '../state.js';
+import { state, docsOfType, derivedState, isHeading } from '../state.js';
 import { go, setActiveView, setBread, splitHash, setParams, getHash, mainEl, hideRightPanel } from '../nav.js';
 import { mountFilters } from '../filters.js';
 import { riskHeatmap } from '../heatmap.js';
@@ -50,7 +50,7 @@ const EXTRA_COLUMNS = {
     ['Approved by', function(fm) { return formatRoles(fm.approved_by); }],
   ],
   standard: [
-    ['Requirements', function(fm) { return String((fm.requirements || []).length); }],
+    ['Requirements', function(fm) { return String((fm.requirements || []).filter(function(r) { return !isHeading(r); }).length); }],
     ['Approved by', function(fm) { return formatRoles(fm.approved_by); }],
   ],
   process: [['Domains', domainsCell]],

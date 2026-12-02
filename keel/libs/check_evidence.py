@@ -30,7 +30,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 from .keel_lib import (get_warnings, load_model, report_block, reset_warnings,
-                       scan_documents)
+                       requirements_of, scan_documents)
 
 # How long a piece of evidence stays good, in the closed set schedule.yml
 # already uses for recurrence. One vocabulary of periodicity, not two.
@@ -81,9 +81,7 @@ def collect(documents: list[dict], model: dict | None = None,
     for doc in documents:
         path = doc.get("path", "")
         if doc.get("type") == "standard":
-            for req in doc.get("requirements") or []:
-                if not isinstance(req, dict):
-                    continue
+            for req in requirements_of(doc):
                 standard, ref = str(doc.get("id", "")), str(req.get("ref", ""))
                 # Only an id the catalog declares counts. One it does not is a
                 # broken reference, which `check refs` fails on; counting it
@@ -161,7 +159,7 @@ def main(strict: bool = False) -> int:
     # count below is of a smaller program than the one on disk. Saying nothing
     # is wrong on that is saying "proven" about requirements nobody looked at.
     warnings = get_warnings()
-    requirements = sum(len(d.get("requirements") or [])
+    requirements = sum(len(requirements_of(d))
                        for d in documents if d.get("type") == "standard")
     proven = requirements - len(found["unproven"])
     print("Evidence check\n")

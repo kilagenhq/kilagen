@@ -1848,3 +1848,26 @@ a.req-ev-name:hover { color: var(--accent2); }
   font-weight: 600;
   text-align: center;
 }
+
+/* ===== A requirement's text as markdown =====
+   A clause with a list in it stays a list. The paragraph markdown wraps a
+   sentence in keeps the headline's own size and spacing. */
+.req-md > p { margin: 0; }
+.req-md > p + p, .req-md > p + ul, .req-md > p + ol { margin-top: var(--space-sm); }
+.req-md ul, .req-md ol { margin: var(--space-xs, 4px) 0 0; padding-left: 1.4em; }
+.req-md li { margin: 1px 0; }
+
+/* ===== Headings among the requirements =====
+   A heading groups the records under it. It is not one of them, so it is set
+   as a title over the list rather than as another record. */
+.req-heading {
+  display: flex; align-items: baseline; gap: var(--space-md);
+  margin: var(--space-xl) 0 var(--space-sm); padding-bottom: var(--space-xs, 4px);
+  border-bottom: 1px solid var(--border);
+  font-size: var(--text-md); font-weight: 600; color: var(--fg);
+}
+.req-heading:first-child { margin-top: 0; }
+.req-heading-ref { font-family: var(--mono); font-size: var(--text-sm); color: var(--fg2); font-variant-numeric: tabular-nums; }
+.req-heading + .req-record { border-top: none; }
+.mapping-heading-cell { text-align: left; background: var(--bg2); font-weight: 600; }
+.mapping-heading-cell .req-heading-ref { margin-right: var(--space-md); }

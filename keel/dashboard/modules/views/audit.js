@@ -1,5 +1,5 @@
 import { mk, mkEmpty, formatRoles } from '../dom.js';
-import { state, docById, isOpenGap, isLiveException } from '../state.js';
+import { state, docById, isOpenGap, isLiveException, isHeading } from '../state.js';
 import { go, setActiveView, setBread, mainEl, hideRightPanel } from '../nav.js';
 import { fwLabel, BINDING_NOTE, today } from '../constants.js';
 import { evidenceOf, provenTally } from '../evidence.js';
@@ -74,7 +74,7 @@ function requirementBlock(container, ref) {
 
   const standard = docById(entry.standard);
   const requirement = standard && (standard.requirements || [])
-    .find(function(r) { return entry.ref && String(r.ref) === String(entry.ref); });
+    .find(function(r) { return !isHeading(r) && entry.ref && String(r.ref) === String(entry.ref); });
 
   const record = mkRecord();
   record.classList.add('audit-req');

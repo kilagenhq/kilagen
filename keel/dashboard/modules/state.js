@@ -56,6 +56,14 @@ export function coverageOf(fw) {
   };
 }
 
+/* An entry of a standard's `requirements` with a title and no text is a
+   heading over the requirements numbered under it. It is not a requirement:
+   nothing maps to it, proves it or is filed against it, and no count includes
+   it. The same rule as keel_lib.is_heading. */
+export function isHeading(req) {
+  return !!req && typeof req === 'object' && !!req.title && !req.text;
+}
+
 /* A gap is open until a write-once fact closes it. There is no status to read:
    the same rule the validators use, so the two cannot disagree. */
 export function isOpenGap(fm) {

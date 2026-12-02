@@ -653,6 +653,22 @@ def config_framework_ids(config: dict) -> list[str]:
             if isinstance(f, dict) and "id" in f]
 
 
+def is_heading(req) -> bool:
+    """Whether an entry of ``requirements:`` is a heading rather than a requirement.
+
+    A heading has a ``title`` and no ``text``. It groups the requirements under
+    it (``2.4 Audit Log Review`` over 2.4.1 to 2.4.3) and is nothing else: not
+    indexed, not mapped, not proven, not counted, and nothing is filed against it.
+    """
+    return isinstance(req, dict) and bool(req.get("title")) and not req.get("text")
+
+
+def requirements_of(doc: dict) -> list[dict]:
+    """A standard's requirements proper, headings left out, in document order."""
+    return [req for req in doc.get("requirements") or []
+            if isinstance(req, dict) and not is_heading(req)]
+
+
 def requirement_index(documents: list[dict]) -> dict[str, dict]:
     """Index every requirement inside every standard, keyed ``std-id#ref``.
 
@@ -664,8 +680,8 @@ def requirement_index(documents: list[dict]) -> dict[str, dict]:
         if doc.get("type") != "standard":
             continue
         std_id = doc.get("id", "")
-        for req in doc.get("requirements") or []:
-            if not isinstance(req, dict) or "ref" not in req:
+        for req in requirements_of(doc):
+            if "ref" not in req:
                 continue
             key = f"{std_id}#{req['ref']}"
             index[key] = {"standard": std_id, "ref": str(req["ref"]),

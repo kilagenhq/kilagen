@@ -24,6 +24,37 @@ That is what makes it addressable. A framework clause maps to `1.2`, and a gap
 or an exception is filed against `std-access-control#1.2` — never against "the
 document".
 
+The text is markdown, so a clause that is one requirement with a list in it
+stays a list. Write it as a literal block (`|`): a folded one (`>`) joins the
+lines, and the list with them.
+
+```yaml
+  - ref: "2.3"
+    text: |
+      Production data may be copied out of production only with:
+
+      - a documented business need;
+      - the data owner's approval;
+      - encrypted media.
+```
+
+The originals group their clauses under numbered headings, and so can a
+standard. An entry with a `title` and no `text` is a **heading**: it groups the
+requirements numbered under it and is nothing else. It is not a requirement, so
+it carries no `frameworks`, `evidence` or `how_demonstrated`, nothing is filed
+against it, and no count includes it.
+
+```yaml
+  - ref: "2.4"
+    title: Audit Log Review
+  - ref: "2.4.1"
+    text: Audit logs are processed automatically by the log analysis platform.
+```
+
+A `ref` deeper than three levels (`3.1.2.4`) passes, with a note from `kilagen
+check refs`: such a clause is usually one point of a list, and reads better in
+the text of its parent.
+
 The proof is declared once, in `program/model/evidence.yml`, and a requirement
 points at it by id. Several requirements may share one entry:
 

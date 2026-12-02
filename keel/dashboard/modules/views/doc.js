@@ -6,6 +6,7 @@ import { renderConnections } from '../connections.js';
 import { idLink } from '../doclink.js';
 import { renderStandardTabs } from './standard.js';
 import { renderDocBody } from '../docbody.js';
+import { renderReqText } from '../parsers.js';
 import { typeColor, typeLabel, typePlural, statusColor, SEVERITY_COLORS, daysUntil } from '../constants.js';
 
 /* One document, its metadata, its body, and what it relates to.
@@ -49,7 +50,7 @@ function contestBlock(container, fm) {
   head.appendChild(idLink(String(fm.requirement).split('#')[0]));
   head.appendChild(mk('code', 'req-ref', fm.requirement));
   block.appendChild(head);
-  if (req && req.text) block.appendChild(mk('div', 'req-text', String(req.text).trim()));
+  if (req && req.text) block.appendChild(renderReqText(req.text, 'req-text'));
   else block.appendChild(mk('div', 'req-text id-link-missing', 'This requirement does not resolve.'));
 
   const stateLine = mk('div', 'contest-state');

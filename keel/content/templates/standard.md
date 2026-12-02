@@ -17,8 +17,10 @@ approved_by: [role-replace-me]
 last_reviewed: 2026-01-01
 next_review: 2027-01-01
 requirements:                # the requirements themselves — text and mappings live here
+  - ref: "1"                 # a heading: a title and no text, over the requirements numbered under it
+    title: REPLACE ME
   - ref: "1.1"
-    text: >
+    text: |                  # a literal block, so a list inside stays a list
       REPLACE ME — one enforceable sentence. This is what a gap or an exception
       is filed against, as <this-id>#1.1.
     how_demonstrated: REPLACE ME — the method, in one sentence.

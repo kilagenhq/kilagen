@@ -67,12 +67,14 @@ const REGISTRY = {
       ],
       migrated_from: [{ url: 'https://docs.example.com/original-policy', date: '2026-12-02' }] },
     { path: 'standards/std-access-control.md', id: 'std-access-control', type: 'standard', title: 'Access Control', description: 'How access is granted.', status: 'active', owner: 'role-owner', domains: ['iam'], capabilities: ['iam.idp'], systems: ['okta'], last_reviewed: '2026-01-01', next_review: '2030-01-01', requirements: [
+      /* A heading: it groups what follows and is counted, mapped and proven nowhere. */
+      { ref: '1', title: 'Accounts' },
       { ref: '1.2', text: 'Every user has a unique account.', frameworks: { pci_dss: ['8'] },
         how_demonstrated: 'Quarterly export of every account from the identity provider.',
         evidence: ['account-inventory', 'account-inventory-archive'] },
       /* No frameworks and no evidence: the em dash in the mapping matrix and
          the unproven row in the evidence table both need one of these. */
-      { ref: '1.3', text: 'Administrative access is time-bound and approved.' },
+      { ref: '1.3', text: 'Administrative access is time-bound and approved:\n\n- granted for one working day at most\n- approved by the system owner' },
     ] },
     { path: 'gaps/2026/gap-shared-accounts.md', id: 'gap-shared-accounts', type: 'gap', title: 'Shared accounts', description: 'Two hosts share an account.', owner: 'role-owner', requirement: 'std-access-control#1.2', source: 'audit', found: '2020-02-01', severity: 'medium', tracker: 'https://tracker.example.com/SEC-9', last_reviewed: '2026-02-01', next_review: '2030-01-01' },
     { path: 'exceptions/2026/exc-batch-account.md', id: 'exc-batch-account', type: 'exception', title: 'Batch account', description: 'A job uses a service account.', owner: 'role-owner', requirement: 'std-access-control#1.2', approved_by: ['role-owner'], expires: '2030-06-01', last_reviewed: '2026-02-01', next_review: '2030-01-01' },
@@ -89,7 +91,7 @@ const REGISTRY = {
   },
   requirements: {
     'std-access-control#1.2': { standard: 'std-access-control', ref: '1.2', text: 'Every user has a unique account.', frameworks: { pci_dss: ['8'] }, gaps: ['gap-shared-accounts'], exceptions: ['exc-batch-account'] },
-    'std-access-control#1.3': { standard: 'std-access-control', ref: '1.3', text: 'Administrative access is time-bound and approved.', gaps: [], exceptions: [] },
+    'std-access-control#1.3': { standard: 'std-access-control', ref: '1.3', text: 'Administrative access is time-bound and approved:\n\n- granted for one working day at most\n- approved by the system owner', gaps: [], exceptions: [] },
   },
   collectors: {
     manual: { source: 'framework', path: 'keel/collectors/manual.py', template: false,
@@ -636,7 +638,8 @@ describe('The audit pack', () => {
 
   it('admits a requirement with nothing attached, instead of leaving a blank', async () => {
     const { renderAudit } = await import('../modules/views/audit.js');
-    const requirement = state.fmCache['standards/std-access-control.md'].requirements[0];
+    const requirement = state.fmCache['standards/std-access-control.md'].requirements
+      .find((r) => r.ref === '1.2');
     const kept = requirement.evidence;
     delete requirement.evidence;
     renderAudit('pci_dss');
@@ -1132,6 +1135,44 @@ describe('A standard, four ways', () => {
     expect(panel.textContent).toContain('Every user has a unique account');
     expect(panel.querySelector('.doc-body')).toBeNull();
     expect(panel.querySelector('.conn')).toBeNull();
+  });
+
+  it('keeps the headings among the requirements, and counts only the requirements', async () => {
+    await openStandard('requirements');
+    const panel = document.querySelector('#main .doc-tabpanel');
+    const heading = panel.querySelector('.req-heading');
+    expect(heading).not.toBeNull();
+    expect(heading.textContent).toContain('Accounts');
+    // In the document's order: the heading comes before the records under it.
+    expect(panel.firstElementChild.nextElementSibling).toBe(heading);
+    expect(panel.querySelectorAll('.req-record')).toHaveLength(2);
+    const badge = [...document.querySelectorAll('#main .doc-tab')][1].querySelector('.doc-tab-count');
+    expect(badge.textContent).toBe('2');
+    expect(errors).toEqual([]);
+  });
+
+  it('draws a list inside a requirement as a list', async () => {
+    await openStandard('requirements');
+    const record = [...document.querySelectorAll('#main .req-record')]
+      .find((r) => r.textContent.indexOf('time-bound') !== -1);
+    const items = [...record.querySelectorAll('.req-text li')].map((li) => li.textContent);
+    expect(items).toEqual(['granted for one working day at most', 'approved by the system owner']);
+  });
+
+  it('gives a heading its own row in the matrix, with nothing mapped to it', async () => {
+    await openStandard('mappings');
+    const row = document.querySelector('#main .mapping-table .mapping-heading');
+    expect(row).not.toBeNull();
+    expect(row.textContent).toContain('Accounts');
+    expect(row.querySelector('.mapping-none')).toBeNull();
+    // A table cell keeps the first line, the sentence that introduces the list.
+    const cells = [...document.querySelectorAll('#main .mapping-req-text')].map((c) => c.textContent);
+    expect(cells).toContain('Administrative access is time-bound and approved:');
+  });
+
+  it('leaves headings out of what the program can prove', async () => {
+    const { evidenceSummary } = await import('../modules/evidence.js');
+    expect(evidenceSummary().requirements).toBe(2);
   });
 
   it('leaves the body behind when you switch to a view of it', async () => {

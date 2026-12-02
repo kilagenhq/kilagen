@@ -262,6 +262,32 @@ def check_history(documents: list[dict]) -> list[str]:
     return errors
 
 
+# Deeper than this, a clause belongs in the text of its parent, as a list.
+_MAX_REF_DEPTH = 3
+
+
+def note_deep_refs(documents: list[dict]) -> list[str]:
+    """Requirements numbered deeper than three levels: a note, never a failure.
+
+    ``3.1.2.4`` is usually one point of a list that ``3.1.2`` introduces. As
+    its own requirement it can be mapped and filed against on its own, which
+    is rarely what anybody means; as a list inside the text of 3.1.2, it reads
+    the way the original did. It is advice, so it is reported and passes.
+    """
+    notes: list[str] = []
+    for doc in documents:
+        if doc.get("type") != "standard":
+            continue
+        for req in doc.get("requirements") or []:
+            if not isinstance(req, dict):
+                continue
+            ref = str(req.get("ref", ""))
+            if ref.count(".") + 1 > _MAX_REF_DEPTH:
+                notes.append(f"  {doc['path']}: {ref} is {ref.count('.') + 1} levels deep — "
+                             "deeper clauses read better as a list in the text of their parent")
+    return notes
+
+
 def check_requirements(documents: list[dict]) -> list[str]:
     """A gap or exception must point at a requirement that exists.
 
@@ -466,6 +492,13 @@ def main() -> int:
     print(f"Checking {len(documents)} documents...")
     total = sum(len(errs) for _, errs in groups)
     warnings = get_warnings()
+
+    notes = note_deep_refs(documents)
+    if notes:
+        print(f"\nNotes — {len(notes)} requirement(s) numbered deeper than "
+              f"{_MAX_REF_DEPTH} levels. These do not fail:")
+        for line in notes:
+            print(line)
 
     if total or warnings:
         print(f"\n{'=' * 60}")

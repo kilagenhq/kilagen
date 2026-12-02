@@ -98,6 +98,43 @@ def _branch_errors(error, fm: dict) -> list:
     return []
 
 
+# What a heading among a standard's requirements may not carry.
+_NOT_ON_A_HEADING = ("text", "frameworks", "evidence", "how_demonstrated")
+
+
+def _at(data, path):
+    """The value at a jsonschema error path inside the frontmatter, or None."""
+    for step in path:
+        try:
+            data = data[step]
+        except (KeyError, IndexError, TypeError):
+            return None
+    return data
+
+
+def _message(error, fm: dict | None = None) -> str:
+    """The error's message, reworded where jsonschema's says nothing useful.
+
+    A field a schema forbids outright (``false``) reports as "False schema does
+    not allow 'B'": the value, not the field, and not why. The only such rule
+    today is what a heading among a standard's requirements may not carry, so
+    the entry itself says which of those fields it has.
+    """
+    if error.schema is False:
+        if "then" in [str(p) for p in error.schema_path] and "requirements" in [str(p) for p in error.path]:
+            entry = _at(fm, list(error.path)) if fm is not None else None
+            names = [k for k in _NOT_ON_A_HEADING if isinstance(entry, dict) and k in entry] or ["this field"]
+            return (", ".join(f"'{n}'" for n in names) + " is not allowed on a heading — an entry "
+                    "with a title and no text groups the requirements under it, and carries no "
+                    "text, frameworks, evidence or how_demonstrated")
+        return "this field is not allowed here"
+    if (error.validator == "required" and "'text'" in error.message
+            and "requirements" in [str(p) for p in error.path]):
+        return ("an entry needs a 'text' (a requirement) or a 'title' (a heading over the "
+                "requirements under it)")
+    return error.message
+
+
 def _fields_allowed_for(schema: dict, doc_type: str) -> set:
     """Every field name the schema accepts for one document type.
 
@@ -162,7 +199,7 @@ def validate_documents(fm_schema: dict) -> list[str]:
                 if narrowed:
                     for sub in narrowed:
                         field = ".".join(str(p) for p in sub.path) or "(document)"
-                        errors.append(f"  {rel}: {field}: {sub.message}")
+                        errors.append(f"  {rel}: {field}: {_message(sub, fm)}")
                     continue
                 errors.append(f"  {rel}: 'type: {fm.get('type')}' is not a known document type")
                 continue
@@ -183,7 +220,7 @@ def validate_documents(fm_schema: dict) -> list[str]:
                 )
                 continue
             field = ".".join(str(p) for p in error.path) or "(document)"
-            errors.append(f"  {rel}: {field}: {error.message}")
+            errors.append(f"  {rel}: {field}: {_message(error, fm)}")
     return errors
 
 

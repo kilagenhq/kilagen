@@ -1,5 +1,5 @@
 import { mkClickable, mk, mkEmpty, th, makeSortable, formatRoles, mkStatStrip } from '../dom.js';
-import { state, derivedState, isOpenGap, isLiveException } from '../state.js';
+import { state, derivedState, isOpenGap, isLiveException, isHeading } from '../state.js';
 import { go, setParams, splitHash, getHash } from '../nav.js';
 import { chip, docChip } from '../doclink.js';
 import { safeUrl } from '../security.js';
@@ -8,7 +8,8 @@ import { renderConnections } from '../connections.js';
 import { renderDocBody } from '../docbody.js';
 import { requirementRowsOf, proofRows } from '../evidence.js';
 import { mkRecord, mkRecordHead, mkRecordRow, mkEvidenceEntry, mkMappingRows,
-         clauseRoute } from '../requirement.js';
+         clauseRoute, mkReqHeading } from '../requirement.js';
+import { firstLine } from '../parsers.js';
 import { evidenceTable } from './evidence.js';
 
 /* A standard, five ways.
@@ -42,6 +43,8 @@ const TAB_KEYS = ['content', 'requirements', 'mappings', 'gaps', 'evidence'];
 /* ===== What each tab counts ===== */
 
 function requirementsOf(fm) { return (fm.requirements || []).filter(Boolean); }
+/* The requirements proper: what a badge counts. Headings only group them. */
+function countable(fm) { return requirementsOf(fm).filter(function(req) { return !isHeading(req); }); }
 
 /* The frameworks this standard actually carries, in a stable order. A column
    is drawn because a requirement maps to it, never because it is in scope:
@@ -120,7 +123,17 @@ function renderRequirements(container, fm) {
     'Each one is addressable on its own: a framework clause maps to it, and a gap '
     + 'or an exception is filed against it by id.'));
 
-  rows.forEach(function(row) {
+  /* In the document's order, headings included: the standard groups its
+     requirements, and the working view keeps the grouping. */
+  const byKey = {};
+  rows.forEach(function(row) { byKey[row.key] = row; });
+  requirementsOf(fm).forEach(function(entry) {
+    if (isHeading(entry)) {
+      container.appendChild(mkReqHeading(entry));
+      return;
+    }
+    const row = byKey[String(fm.id || '') + '#' + String(entry.ref || '')];
+    if (!row) return;
     const req = row.req;
     const live = state.requirements[row.key] || { gaps: [], exceptions: [] };
     const record = mkRecord();
@@ -190,9 +203,23 @@ function renderMappings(container, fm) {
 
   rows.forEach(function(req) {
     const tr = mk('tr');
+    if (isHeading(req)) {
+      /* A heading spans the row: nothing maps to it, so it has no cells. */
+      tr.className = 'mapping-heading';
+      const cell = mk('th', 'mapping-heading-cell');
+      cell.setAttribute('scope', 'colgroup');
+      cell.colSpan = frameworks.length + 1;
+      cell.appendChild(mk('span', 'req-heading-ref', String(req.ref || '')));
+      cell.appendChild(mk('span', 'req-heading-title', String(req.title || '')));
+      tr.appendChild(cell);
+      table.appendChild(tr);
+      return;
+    }
     const first = mk('td', 'mapping-req');
     first.appendChild(mk('code', 'req-ref', String(req.ref || '')));
-    first.appendChild(mk('span', 'mapping-req-text', String(req.text || '').trim()));
+    const text = mk('span', 'mapping-req-text', firstLine(req.text));
+    text.title = String(req.text || '').trim();
+    first.appendChild(text);
     tr.appendChild(first);
 
     frameworks.forEach(function(key) {
@@ -353,7 +380,7 @@ function badgeOf(key, fm) {
   /* The prose has no number worth putting on a tab, and a badge invented so
      that every tab has one is a badge nobody can read. */
   if (key === 'content') return null;
-  if (key === 'requirements') return { text: String(requirementsOf(fm).length) };
+  if (key === 'requirements') return { text: String(countable(fm).length) };
   if (key === 'mappings') return { text: String(clauseCount(fm)) };
   if (key === 'gaps') {
     const open = standing(fm);

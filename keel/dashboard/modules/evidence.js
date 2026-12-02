@@ -1,4 +1,4 @@
-import { state, docById } from './state.js';
+import { state, docById, isHeading } from './state.js';
 import { FRESHNESS_DAYS, today } from './constants.js';
 
 /* Evidence, read the same way everywhere.
@@ -118,7 +118,7 @@ export function requirementRows(when) {
   const rows = [];
   standards().forEach(function(fm) {
     (fm.requirements || []).forEach(function(req) {
-      if (!req) return;
+      if (!req || isHeading(req)) return;
       const evidence = evidenceOf(req).map(function(item) {
         return { item: item, state: evidenceState(item, when), expires: expiresOn(item) };
       });
@@ -246,7 +246,7 @@ export function provenTally(keys) {
     const entry = state.requirements[key];
     const standard = entry && docById(entry.standard);
     const requirement = standard && (standard.requirements || [])
-      .find(function(r) { return entry.ref && String(r.ref) === String(entry.ref); });
+      .find(function(r) { return !isHeading(r) && entry.ref && String(r.ref) === String(entry.ref); });
     const evidence = evidenceOf(requirement);
     if (!evidence.length) return;
     attached += 1;

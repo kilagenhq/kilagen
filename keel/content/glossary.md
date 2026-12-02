@@ -48,7 +48,11 @@ and who uses it is the estate's truth, not this repository's.
 
 **Requirement.** A numbered item inside a standard, addressable as
 `<standard-id>#<ref>`. Framework clauses map to it; gaps and exceptions are
-filed against it.
+filed against it. Its text is markdown, so a list inside it stays a list.
+
+**Heading.** An entry of a standard's `requirements` with a `title` and no
+`text`: the title over the requirements numbered under it. Not a requirement:
+nothing maps to it, proves it or is filed against it.
 
 **Lens.** A computed projection of the same documents for one audience —
 Program, Domains, Compliance (with Evidence), Schedule, Doc. The repository is

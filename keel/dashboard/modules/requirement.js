@@ -1,6 +1,7 @@
 import { mk, mkClickable } from './dom.js';
 import { safeUrl } from './security.js';
 import { fwLabel } from './constants.js';
+import { renderReqText } from './parsers.js';
 import { evidenceState, evidenceStateInfo, expiresOn } from './evidence.js';
 
 /* One requirement, laid out as the record it is.
@@ -137,7 +138,7 @@ export function mkRecordHead(ref, key, text, badges) {
   });
   head.appendChild(marker);
 
-  head.appendChild(mk('p', 'req-text', String(text || '').trim()));
+  head.appendChild(renderReqText(text, 'req-text'));
   if (badges && badges.length) {
     const row = mk('div', 'req-badges');
     badges.forEach(function(badge) { row.appendChild(badge); });
@@ -147,6 +148,15 @@ export function mkRecordHead(ref, key, text, badges) {
 }
 
 export function mkRecord() { return mk('div', 'req-record'); }
+
+/* A heading among the requirements: its number and its title, set apart from
+   the records under it. It groups them and is nothing else. */
+export function mkReqHeading(req) {
+  const head = mk('h2', 'req-heading');
+  head.appendChild(mk('span', 'req-heading-ref', String(req.ref || '')));
+  head.appendChild(mk('span', 'req-heading-title', String(req.title || '')));
+  return head;
+}
 
 /* Where a clause reference goes when it is clicked: the framework, already
    narrowed to the standard that answers it. */

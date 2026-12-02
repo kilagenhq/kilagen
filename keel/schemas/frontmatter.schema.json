@@ -145,7 +145,7 @@
     "requirements_array": {
       "type": "array",
       "minItems": 1,
-      "description": "The numbered requirements this standard imposes. Framework mappings live here, per requirement, which is what makes coverage auditable.",
+      "description": "The numbered requirements this standard imposes, in reading order. Framework mappings live here, per requirement, which is what makes coverage auditable. An entry with a `title` and no `text` is a heading: it groups the requirements under it, and it is not a requirement — nothing maps to it, proves it or is filed against it.",
       "items": {
         "type": "object",
         "properties": {
@@ -153,9 +153,15 @@
             "type": "string",
             "pattern": "^[0-9]+(\\.[0-9]+)*$"
           },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Makes the entry a heading, the title of the requirements numbered under it (`2.4 Audit Log Review` over 2.4.1, 2.4.2). A heading has no `text`, `frameworks`, `evidence` or `how_demonstrated`."
+          },
           "text": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "description": "What the requirement says. Drawn as markdown, so a list inside it stays a list: write it as a literal block (`text: |`), because a folded one (`>`) joins the lines."
           },
           "frameworks": {
             "$ref": "#/$defs/frameworks_object"
@@ -169,10 +175,27 @@
           }
         },
         "required": [
-          "ref",
-          "text"
+          "ref"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "if": {
+          "required": [
+            "title"
+          ]
+        },
+        "then": {
+          "properties": {
+            "text": false,
+            "frameworks": false,
+            "evidence": false,
+            "how_demonstrated": false
+          }
+        },
+        "else": {
+          "required": [
+            "text"
+          ]
+        }
       }
     },
     "common": {

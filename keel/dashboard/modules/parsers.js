@@ -35,4 +35,22 @@ export function parseFM(text) {
 
 export function parseYml(t) { try { return jsyaml.load(t, { schema: jsyaml.FAILSAFE_SCHEMA }); } catch (x) { console.warn('YAML parse error:', x.message); return { ok: false, error: x.message }; } }
 
+/* A requirement's text, drawn as markdown: a clause such as "only with: a
+   documented need, an approval, encrypted media" is one requirement with a
+   list in it, and drawn as one paragraph the list runs together. Sanitised
+   like every other body. */
+export function renderReqText(text, cls) {
+  const node = safeHtmlNode(renderMd(String(text == null ? '' : text).trim()));
+  node.className = (cls || 'req-text') + ' req-md';
+  return node;
+}
+
+/* The short form a table cell has room for: the first line, which for a
+   requirement with a list is the sentence that introduces it. */
+export function firstLine(text) {
+  const s = String(text == null ? '' : text).trim();
+  const at = s.indexOf('\n');
+  return at === -1 ? s : s.substring(0, at).trim();
+}
+
 export function safeHtmlNode(sanitizedHtml) { const wrapper = document.createElement('div'); wrapper.innerHTML = sanitizedHtml; return wrapper; }
