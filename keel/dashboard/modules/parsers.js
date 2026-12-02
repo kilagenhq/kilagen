@@ -25,9 +25,17 @@ if (!missingLibraries.length) DOMPurify.addHook('afterSanitizeAttributes', funct
 
 export function renderMd(md) { return DOMPurify.sanitize(marked.parse(md), purCfg); }
 
+/* Where the frontmatter's closing `---` starts: a line of its own. A bare
+   `---` anywhere would also match the rule of a markdown table (`|---|`) in a
+   requirement's text, and cut the frontmatter there. -1 when there is none. */
+export function frontmatterEnd(text) {
+  const m = /\n---[ \t]*(\r?\n|$)/.exec(text.substring(3));
+  return m ? m.index + 4 : -1;
+}
+
 export function parseFM(text) {
   if (text.substring(0, 3) !== '---') return { fm: null, body: text };
-  const e = text.indexOf('---', 3);
+  const e = frontmatterEnd(text);
   if (e === -1) return { fm: null, body: text };
   // FAILSAFE_SCHEMA: all values stay as strings — prevents type coercion of dates, booleans, etc.
   try { return { fm: jsyaml.load(text.substring(3, e), { schema: jsyaml.FAILSAFE_SCHEMA }), body: text.substring(e + 3) }; } catch (x) { console.warn('YAML frontmatter parse error:', x.message); return { fm: null, body: text.substring(e + 3), parseError: x.message }; }

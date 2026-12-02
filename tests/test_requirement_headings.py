@@ -82,6 +82,22 @@ class HeadingTests(ProgramTestCase):
         self.assertIn("Requirements:  2 ", out.getvalue())
 
 
+class MarkdownTableInTextTests(ProgramTestCase):
+    """A table in a requirement's text carries a `|---|` rule; the frontmatter
+    ends at the `---` line of its own, not there."""
+
+    def test_a_table_in_a_requirement_does_not_cut_the_frontmatter(self):
+        self.edit("standards/std-access-control.md",
+                  "    text: Every user has a unique account.",
+                  "    text: |\n      Alerts reach a human within:\n\n"
+                  "      | Severity | Time |\n      |---|---|\n      | High | 30 minutes |")
+        doc = next(d for d in self.documents() if d["id"] == "std-access-control")
+        self.assertIn("|---|---|", doc["requirements"][1]["text"])
+        self.assertEqual(doc["owner"], "role-owner")
+        self.assertEqual(keel_lib.frontmatter_end("---\na: |\n  |---|\n---\nbody"), 17)
+        self.assertIsNone(keel_lib.frontmatter_end("---\na: 1\n"))
+
+
 class DepthNoteTests(ProgramTestCase):
     def test_a_ref_four_levels_deep_is_a_note_that_does_not_fail(self):
         self.edit("standards/std-access-control.md", 'ref: "1.2"', 'ref: "1.2.3.4"')

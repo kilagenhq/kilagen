@@ -59,10 +59,12 @@ def _git(*args: str) -> subprocess.CompletedProcess:
 def _frontmatter_of(text: str) -> dict | None:
     if not text.startswith("---"):
         return None
+    end = keel_lib.frontmatter_end(text)
+    if end is None:
+        return None
     try:
-        end = text.index("---", 3)
         data = yaml.load(text[3:end], Loader=StringLoader)
-    except (ValueError, yaml.YAMLError):
+    except yaml.YAMLError:
         return None
     return data if isinstance(data, dict) else None
 

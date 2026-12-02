@@ -212,9 +212,8 @@ def extract_frontmatter(path: Path, *, raise_on_error: bool = False) -> dict | N
     if not text.startswith("---"):
         _warn(f"File does not open with a '---' frontmatter block (skipped): {path}")
         return None
-    try:
-        end = text.index("---", 3)
-    except ValueError:
+    end = frontmatter_end(text)
+    if end is None:
         _warn(f"File has opening '---' but no closing '---' (skipped): {path}")
         return None
     try:
@@ -224,6 +223,20 @@ def extract_frontmatter(path: Path, *, raise_on_error: bool = False) -> dict | N
             raise
         _warn(f"YAML parse error in {path}: {exc}")
         return None
+
+
+_CLOSING_FENCE = re.compile(r"^---[ \t]*$", re.M)
+
+
+def frontmatter_end(text: str) -> int | None:
+    """Where the frontmatter's closing ``---`` starts, or None when there is none.
+
+    The closing fence is a line of its own. A bare ``---`` anywhere would also
+    match the rule of a markdown table (``|---|``) inside a requirement's text,
+    and cut the frontmatter there.
+    """
+    match = _CLOSING_FENCE.search(text, text.find("\n") + 1 if "\n" in text else len(text))
+    return match.start() if match else None
 
 
 # Fields carried into the registry for every document, with an empty default.

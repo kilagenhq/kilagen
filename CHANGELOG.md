@@ -32,6 +32,7 @@ This project follows [semantic versioning](https://semver.org).
 
 ### Fixed
 
+- The frontmatter ends at a `---` line of its own. It ended at the first `---` anywhere, so a markdown table in a requirement's text (`|---|`) cut it there and the document failed to validate, in `kilagen check` and in the dashboard.
 - The scaffold's `kilagen-link-check.yml` no longer fails on a program with no links yet (`failIfEmpty: false`).
 
 ## 0.1.0 - 2026-09-21

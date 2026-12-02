@@ -1,6 +1,6 @@
 import { mk, mkClickable, makeCollapsible, dropRepeatedTitle } from './dom.js';
 import { state } from './state.js';
-import { renderMd, safeHtmlNode, renderReqText } from './parsers.js';
+import { renderMd, safeHtmlNode, renderReqText, frontmatterEnd } from './parsers.js';
 import { isHeading, docById } from './state.js';
 import { mkScopeTag, mkImplementsTag } from './requirement.js';
 import { safeFetch, hookLinks, safeUrl } from './security.js';
@@ -17,7 +17,9 @@ import { idLink } from './doclink.js';
  */
 
 export function stripFrontmatter(text) {
-  return text.indexOf('---') === 0 ? text.substring(text.indexOf('---', 3) + 3) : text;
+  if (text.indexOf('---') !== 0) return text;
+  const end = frontmatterEnd(text);
+  return end === -1 ? text : text.substring(end + 3);
 }
 
 /**

@@ -2,6 +2,14 @@ import { describe, it, expect } from 'vitest';
 import { parseFM, parseYml, renderMd } from '../modules/parsers.js';
 
 describe('parseFM', () => {
+  it('ends the frontmatter at a line of its own, not at a table rule inside a requirement', () => {
+    const text = '---\nid: std-x\nrequirements:\n  - ref: "1.1"\n    text: |\n      | Severity | Time |\n      |---|---|\n      | High | 1h |\nowner: role-x\n---\n\n# Body';
+    const result = parseFM(text);
+    expect(result.fm.owner).toBe('role-x');
+    expect(result.fm.requirements[0].text).toContain('|---|---|');
+    expect(result.body.trim()).toBe('# Body');
+  });
+
   it('parses valid frontmatter', () => {
     const text = '---\nid: STD-test\ntitle: Test\n---\nBody here';
     const result = parseFM(text);
