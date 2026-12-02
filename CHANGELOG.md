@@ -22,12 +22,17 @@ This project follows [semantic versioning](https://semver.org).
 
 ### Changed
 
+- The `draft-document` skill is shorter: four steps, then only what `kilagen check` cannot catch (never invent a fact or a framework mapping, never add a vocabulary entry to pass, a requirement is one statement and the body does not repeat the requirements, evidence is a catalog id).
 - A standard's Content tab is the whole document, in a fixed order: History (closed), the body, then the requirements as numbered text under their headings, with no evidence or mappings. A requirement's number opens its record in the Requirements tab (`?tab=requirements&req=<ref>`, a link that can be shared). A `###` folds inside its `##`. Printing Content prints that order. The standard template's body section `## Requirements` is now `## Rationale`, since the requirements follow the body on their own.
 - A requirement's text is drawn as markdown wherever it appears in full (the Requirements tab, the audit pack, a gap's or an exception's page), so a list inside it stays a list; the matrix and other tables keep its first line. The shipped standard template writes it as a literal block (`text: |`).
 - **Breaking: schema 4.** A requirement's `evidence:` is now a list of catalog ids, `evidence: [access-review]`, in place of inline entries. `kilagen update content` moves every inline entry to the catalog and its `collected:` date to the state file; identical entries become one. An id is made from the entry's name, so one that comes out dated is reported and has to be renamed by hand before `kilagen check` passes.
 - `kilagen check evidence` reports by evidence: one that has gone stale is one line, with the requirements that use it. It also lists evidence no requirement uses and evidence with no owner, and its report is laid out as a title, the totals and one list per finding.
 - `kilagen update evidence` runs each collector once per evidence and writes only `program/model/evidence-state.yml`; standards and the catalog are never rewritten. A collector that returns another link than the catalog's is reported, not applied.
 - The dashboard reads evidence from the catalog: a requirement shows the evidence's id and owner beside its name, and the name links to where the evidence is kept.
+
+### Fixed
+
+- The scaffold's `kilagen-link-check.yml` no longer fails on a program with no links yet (`failIfEmpty: false`).
 
 ## 0.1.0 - 2026-09-21
 
