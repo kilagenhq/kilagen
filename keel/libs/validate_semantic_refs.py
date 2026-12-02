@@ -14,12 +14,15 @@ it names actually exists:
   3. Every id in ``related``, ``supersedes`` and ``excepted_by`` resolves to
      a document that exists.
   4. Every role reference (``owner``, ``approved_by``, ``reviewed_by``,
-     ``requested_by``, ``reports_to``) resolves to a role document.
+     ``requested_by``, ``reports_to``, and the ``approved_by`` of each
+     ``history`` entry) resolves to a role document.
   5. A gap's or an exception's ``requirement:`` resolves to a requirement that
      really exists inside that standard.
   6. Every ``publish:`` value names a destination declared in ``publish.yml``,
      and every default is keyed by a real document type.
   7. Write-once dates are ordered, and no document closes before it opened.
+     A revision table (``history``) starts at the document's own version,
+     newest first, and its dates never go back.
   8. ``program/`` holds no binaries — the repository is the record, and
      evidence lives behind a link.
 
@@ -213,11 +216,49 @@ def check_roles(documents: list[dict]) -> list[str]:
             value = doc.get(field) or []
             if isinstance(value, list):
                 refs.extend((field, v) for v in value)
+        # Who approved each revision is a role like any other approver.
+        for index, entry in enumerate(doc.get("history") or []):
+            if isinstance(entry, dict) and isinstance(entry.get("approved_by"), list):
+                refs.extend((f"history[{index}].approved_by", v) for v in entry["approved_by"])
         for field, ref in refs:
             if isinstance(ref, str) and ref not in roles:
                 errors.append(
                     f"  {doc['path']}: {field}: '{ref}' resolves to no role in program/roles/"
                 )
+    return errors
+
+
+def check_history(documents: list[dict]) -> list[str]:
+    """A revision table has to agree with the document it sits in.
+
+    The first entry is the version the document says it is, and the dates do
+    not go back as the table goes down. A table that starts at another version
+    describes some other document; one whose dates jump back was edited out of
+    order, and an auditor reading it cannot tell which version was approved
+    when.
+    """
+    errors: list[str] = []
+    for doc in documents:
+        history = doc.get("history")
+        if not isinstance(history, list) or not history:
+            continue
+        entries = [e for e in history if isinstance(e, dict)]
+        if not entries:
+            continue
+        version = doc.get("version")
+        top = entries[0].get("version")
+        if not version:
+            errors.append(f"  {doc['path']}: history: the document has a revision table "
+                          f"but no version; its first entry says '{top}'")
+        elif str(top) != str(version):
+            errors.append(f"  {doc['path']}: history: the first entry is version '{top}', "
+                          f"but the document is version '{version}' — the newest entry goes on top")
+        for newer, older in zip(entries, entries[1:]):
+            a, b = str(newer.get("date") or ""), str(older.get("date") or "")
+            if a and b and a < b:
+                errors.append(f"  {doc['path']}: history: version '{newer.get('version')}' "
+                              f"({a}) is dated before the entry below it, version "
+                              f"'{older.get('version')}' ({b}) — newest first, dates never go back")
     return errors
 
 
@@ -417,6 +458,7 @@ def main() -> int:
         ("Requirement references", check_requirements(documents)),
         ("Publishing contract", check_publishing(documents, publish)),
         ("Date ordering", check_dates(documents)),
+        ("Revision history", check_history(documents)),
         ("Risk taxonomy references", check_risk_taxonomy(documents, model)),
         ("Binaries in program/", check_no_binaries()),
     )

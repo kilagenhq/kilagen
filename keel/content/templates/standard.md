@@ -9,6 +9,11 @@ status: draft
 owner: role-replace-me
 version: "1.0"
 approved_by: [role-replace-me]
+# history:                   # the revision table, newest first; the top entry is this version
+#   - version: "1.0"
+#     date: 2026-01-01
+#     change: First issue.
+#     approved_by: [role-replace-me]
 last_reviewed: 2026-01-01
 next_review: 2027-01-01
 requirements:                # the requirements themselves — text and mappings live here

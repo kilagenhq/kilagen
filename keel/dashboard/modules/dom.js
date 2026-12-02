@@ -264,9 +264,14 @@ export function mkSegmentMeter(filled, total, color, label) {
  * Only h2 and h3 fold. An h1 is the document, and folding it would hide
  * everything; anything deeper is inside a section that already folds.
  */
-export function makeCollapsible(body, container) {
+export function makeCollapsible(body, container, opts) {
+  const options = opts || {};
   const headings = Array.from(body.querySelectorAll('h2, h3'));
-  if (headings.length < 2) return null;
+  /* A section that must start closed (History) is collapsible even when it
+     is the only one: shown open, it would be the first thing anybody reads. */
+  if (headings.length < 2 && !options.closed) return null;
+  /* The section that opens is the first one that is not held closed. */
+  const firstOpen = headings.findIndex(function(h) { return h !== options.closed; });
 
   const sections = [];
   headings.forEach(function(heading, index) {
@@ -283,7 +288,7 @@ export function makeCollapsible(body, container) {
     heading.setAttribute('role', 'button');
     heading.setAttribute('tabindex', '0');
 
-    const open = index === 0;
+    const open = index === firstOpen;
     heading.setAttribute('aria-expanded', open ? 'true' : 'false');
     section.hidden = !open;
 

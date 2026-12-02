@@ -31,9 +31,10 @@ Day to day:
 | `kilagen build && kilagen serve` | The same, then serve it at `localhost:8000` |
 | `kilagen check reviews` | What expires: reviews, exceptions, gaps left open |
 | `kilagen check evidence` | What each requirement can prove, and what has gone stale |
+| `kilagen check history --base main` | Whether every revision table only grew since the base branch |
 | `kilagen update evidence` | Run the collectors and record when each evidence was last collected |
 
-`check` takes a target — `frontmatter`, `refs`, `evidence` or `reviews` — and runs all four without one. `evidence` and `reviews` report rather than fail, which is what makes them worth running; `--strict` is how a CI asks for the opposite. `serve` takes `--port`.
+`check` takes a target — `frontmatter`, `refs`, `evidence`, `reviews` or `history` — and runs all five without one. `evidence` and `reviews` report rather than fail, which is what makes them worth running; `--strict` is how a CI asks for the opposite. `history` compares each document with its copy on a base branch (`--base`, or `GITHUB_BASE_REF` in a pull request) and is skipped, saying so, when there is none. `serve` takes `--port`.
 
 Keeping up with new releases:
 

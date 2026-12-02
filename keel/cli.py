@@ -513,11 +513,19 @@ def _check_evidence(strict: bool = False) -> int:
     return check_evidence.main(strict=strict)
 
 
+def _check_history(base: str | None = None) -> int:
+    """Compares revision tables with the base branch; skips when none is known."""
+    from .libs import check_history
+
+    return check_history.main(base)
+
+
 CHECKS = {
     "frontmatter": _check_frontmatter,
     "refs": _check_refs,
     "reviews": _check_reviews,
     "evidence": _check_evidence,
+    "history": _check_history,
 }
 
 # The checks that report rather than fail: work to schedule, not a broken
@@ -546,6 +554,10 @@ def cmd_check(args: argparse.Namespace) -> int:
             found = CHECKS[name](strict=strict)
             attention = attention or bool(found)
             if strict and found:
+                errors.append(name)
+            continue
+        if name == "history":
+            if CHECKS[name](getattr(args, "base", None)):
                 errors.append(name)
             continue
         if CHECKS[name]():
@@ -920,6 +932,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--strict", action="store_true",
                    help="fail on overdue reviews, expired exceptions and stale "
                         "gaps, which otherwise only report")
+    p.add_argument("--base", metavar="REF",
+                   help="the branch a pull request goes into, for the history "
+                        "check (default: origin/$GITHUB_BASE_REF; skipped "
+                        "when neither is known)")
 
     p = sub.add_parser("build", help="build the site")
     p.add_argument("target", nargs="?", choices=["site"], metavar="TARGET",

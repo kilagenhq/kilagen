@@ -74,6 +74,12 @@ dashboard says so in a banner.
 over from, with the day. The opposite of a source of truth: after the
 migration the copy here rules, so there is no banner, only a row under Source.
 
+**History.** `history:` on a document: its revision and approval table,
+newest first, each entry a version, a day, what changed and, when there was
+one, who approved it. Kept by hand in the frontmatter because git cannot give
+it — an approval is not a commit. The top entry is the document's `version`,
+and a table only grows: a new version or review adds an entry on top.
+
 **Evidence state.** `program/model/evidence-state.yml`: the day each evidence
 was last collected, keyed by its id. The only part of evidence that changes
 every period, written by `kilagen update evidence`.

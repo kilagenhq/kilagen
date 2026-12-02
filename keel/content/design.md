@@ -80,7 +80,7 @@ Rules `check` enforces: the year partition is a property of the type, not a choi
 
 ## Frontmatter
 
-Every document declares its identity (`id`, `type`, `title`, `description`), its lifecycle (`status`, `owner`, `version`, `last_reviewed`, `next_review` — immutable types carry a single date instead, and `gap` and `exception` carry no `status` at all because theirs is computed from write-once facts), its facets (`domains`, `capabilities`, `systems`, all multivalued, all validated against `model/`), and its relations (`related`, a flat list of ids whose types are derived from their prefixes).
+Every document declares its identity (`id`, `type`, `title`, `description`), its lifecycle (`status`, `owner`, `version`, `last_reviewed`, `next_review` — immutable types carry a single date instead, and `gap` and `exception` carry no `status` at all because theirs is computed from write-once facts), its facets (`domains`, `capabilities`, `systems`, all multivalued, all validated against `model/`), and its relations (`related`, a flat list of ids whose types are derived from their prefixes). A document that has to show its revisions keeps them in `history:`, newest first: the table auditors ask to see inside the document, drawn first and closed on its page and printed at the top of a published copy.
 
 Bulky material is never committed. The proof of a requirement is declared once in the evidence catalog, `program/model/evidence.yml`, with the folder where it is kept, and the requirement's `evidence:` lists its ids; a document that summarises something larger points at the original with `source_of_truth:`. A document migrated from somewhere else names its origins with `migrated_from:` (address and day): unlike `source_of_truth`, the original no longer rules.
 
@@ -120,6 +120,7 @@ The narrative above never grows. Every new decision about the framework is born 
 | [adr-lowercase-prefixed-ids](adrs/adr-lowercase-prefixed-ids.md) | Ids are lowercase, prefixed, equal to the filename; `related` is flat. |
 | [adr-record-not-evidence](adrs/adr-record-not-evidence.md) | The repository holds the record; evidence is linked, never committed. |
 | [adr-evidence-catalog](adrs/adr-evidence-catalog.md) | Evidence is declared once and referenced by id; when it was last collected is kept apart. |
+| [adr-revision-history](adrs/adr-revision-history.md) | A document's revisions and its origin are frontmatter, written by hand; a table only grows, checked against the base branch. |
 
 ## Related files
 

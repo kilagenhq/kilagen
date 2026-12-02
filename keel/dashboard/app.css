@@ -1216,7 +1216,19 @@ and that is correct:
 .action-link:hover { background: var(--accent); color: var(--accent-ink); }
 .contest-work { display: flex; align-items: center; gap: var(--space-md); flex-wrap: wrap; margin-top: var(--space-md); }
 .contest-work-note { font-size: var(--text-xs); color: var(--fg3); }
-@media print { .doc-section-controls { display: none; } .doc-body .doc-section-head::before { content: none; } }
+/* A printed or saved-as-PDF document is a published copy: it carries every
+   section, History first, whatever happened to be open on screen. */
+@media print {
+  .doc-section-controls { display: none; }
+  .doc-body .doc-section-head::before { content: none; }
+  .doc-body .doc-section-body[hidden] { display: block !important; }
+}
+
+/* The revision table. Version and date never wrap: a column of them is read
+   down its edge, and "2026-12-02" broken in two is not a date. */
+.doc-body .doc-history td.doc-history-version,
+.doc-body .doc-history td.doc-history-date { white-space: nowrap; font-family: var(--mono); font-size: var(--text-sm); }
+.doc-body .doc-history td.doc-history-approvers { white-space: nowrap; }
 
 /* A node you can take hold of. */
 .conn-node { cursor: grab; touch-action: none; }

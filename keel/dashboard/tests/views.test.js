@@ -60,6 +60,11 @@ const REGISTRY = {
   documents: [
     { path: 'roles/role-owner.md', id: 'role-owner', type: 'role', title: 'Owner', description: 'The accountable role.', status: 'active', owner: 'role-owner', last_reviewed: '2026-01-01', next_review: '2030-01-01' },
     { path: 'policies/pol-info-sec.md', id: 'pol-info-sec', type: 'policy', title: 'Information Security', description: 'Top-level principles.', status: 'active', owner: 'role-owner', domains: ['grc'], related: ['std-access-control'], last_reviewed: '2026-01-01', next_review: '2020-01-01',
+      version: '1.1',
+      history: [
+        { version: '1.1', date: '2026-12-02', change: 'Migrated to the repository. Wording unchanged.', approved_by: ['role-owner'] },
+        { version: '1', date: '2026-01-29', change: 'Annual review.' },
+      ],
       migrated_from: [{ url: 'https://docs.example.com/original-policy', date: '2026-12-02' }] },
     { path: 'standards/std-access-control.md', id: 'std-access-control', type: 'standard', title: 'Access Control', description: 'How access is granted.', status: 'active', owner: 'role-owner', domains: ['iam'], capabilities: ['iam.idp'], systems: ['okta'], last_reviewed: '2026-01-01', next_review: '2030-01-01', requirements: [
       { ref: '1.2', text: 'Every user has a unique account.', frameworks: { pci_dss: ['8'] },
@@ -808,6 +813,42 @@ describe('Document', () => {
     // source_of_truth means the original still rules; after a migration it does not.
     expect(document.querySelector('#main .doc-banner-source')).toBeNull();
     expect(errors).toEqual([]);
+  });
+
+  it('draws the revision table first, closed, with the origin as its last row', async () => {
+    const { navigateDoc } = await import('../modules/views/doc.js');
+    state.bodyCache['policies/pol-info-sec.md'] = '# Information Security\n\n## Purpose\n\nWhy it exists.\n\n## Scope\n\nWho it covers.';
+    navigateDoc('policies/pol-info-sec.md');
+    const heads = [...document.querySelectorAll('#main .doc-body .doc-section-head')];
+    expect(heads.map((h) => h.textContent)).toEqual(['History', 'Purpose', 'Scope']);
+    // History is not what anybody came to read: it starts closed, and the
+    // first section of the text is the one that opens.
+    expect(heads[0].getAttribute('aria-expanded')).toBe('false');
+    expect(heads[1].getAttribute('aria-expanded')).toBe('true');
+    const rows = [...document.querySelectorAll('#main .doc-history tbody tr')];
+    expect(rows.map((r) => r.querySelector('.doc-history-version').textContent)).toEqual(['1.1', '1', '']);
+    expect(rows[0].querySelector('.doc-history-approvers .id-link').textContent).toBe('role-owner');
+    const origin = rows[2].querySelector('a');
+    expect(origin.textContent).toBe('Original document');
+    expect(origin.getAttribute('href')).toBe('https://docs.example.com/original-policy');
+    expect(rows[2].querySelector('.doc-history-date').textContent).toBe('2026-12-02');
+    expect(errors).toEqual([]);
+  });
+
+  it('makes History collapsible even in a body with no sections of its own', async () => {
+    const { navigateDoc } = await import('../modules/views/doc.js');
+    state.bodyCache['policies/pol-info-sec.md'] = 'Some text, and no headings at all.';
+    navigateDoc('policies/pol-info-sec.md');
+    const head = document.querySelector('#main .doc-history-head');
+    expect(head.getAttribute('aria-expanded')).toBe('false');
+    head.click();
+    expect(head.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('draws no History for a document that has none', async () => {
+    const { navigateDoc } = await import('../modules/views/doc.js');
+    navigateDoc('risks/rsk-takeover.md');
+    expect(document.querySelector('#main .doc-history')).toBeNull();
   });
 
   it('shows an immutable type without a review cycle', async () => {

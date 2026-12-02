@@ -12,6 +12,8 @@ This project follows [semantic versioning](https://semver.org).
 - `program/model/evidence-state.yml`: the day each entry was last collected, keyed by its id, apart from the catalog so that refreshing it never rewrites a declaration.
 - `kilagen check` fails when two catalog entries share an id, when an id carries a period (`2026`, `q3`, `h1`), when an owner is not an existing role, and when a requirement or the state file uses an id the catalog does not declare.
 - `migrated_from:` on every document type: where a migrated document came from, a list of `{url, date}` (several for a merged document). Optional. The dashboard shows it under Source in the right panel, with no banner: unlike `source_of_truth`, the original no longer rules. The registry carries it.
+- `history:` on every document type: the revision and approval table, newest first, each entry a `version`, `date`, `change` and optional `approved_by` roles. `kilagen check refs` fails when the top entry is not the document's `version`, when a date goes back down the table, or when an approver is not a role. The dashboard draws it as the first section of the document, closed, with the origins from `migrated_from` as its last rows; a printed copy expands every section, so it carries the table at the top.
+- `kilagen check history`: compares every document with its copy on the base branch (`--base`, or `GITHUB_BASE_REF` in a pull request) and fails when an existing entry was edited or when `version` or `last_reviewed` changed with no new entry on top. Skipped, saying so, when no base is known. The scaffold's lint workflow fetches the full history and runs it.
 
 ### Changed
 
