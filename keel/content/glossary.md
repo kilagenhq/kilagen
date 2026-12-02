@@ -61,8 +61,14 @@ storage, never the namespace: ids stay unique across the whole program.
 revised: `remediated:`, `revoked:`, `decided:`, `occurred:`. Used wherever a
 mutable status would otherwise mirror a truth the tracker owns.
 
-**Evidence.** A named link to material held outside the repository. The record
-lives here; the bulk does not, and no binary is committed.
+**Evidence.** Material held outside the repository that proves a requirement
+is met. Declared once in `program/model/evidence.yml`, with an id and the
+folder where it is kept; a requirement points at it by id. The record lives
+here; the bulk does not, and no binary is committed.
+
+**Evidence state.** `program/model/evidence-state.yml`: the day each evidence
+was last collected, keyed by its id. The only part of evidence that changes
+every period, written by `kilagen update evidence`.
 
 ## Coverage
 

@@ -40,4 +40,5 @@ What is in scope, with its trust boundaries.
 
 What remains after the mitigations, and who accepted it.
 
-Diagrams belong in external storage, linked from `evidence:`.
+Diagrams belong in external storage, with the model, linked from
+`source_of_truth:`.

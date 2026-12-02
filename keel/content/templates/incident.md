@@ -42,5 +42,5 @@ Why it was possible.
 
 The actions taken afterwards, each linked to the document that carries them.
 
-Forensic bundles and log exports go in `evidence:` as links — never committed
-here.
+Forensic bundles and log exports stay where the research lives, linked from
+`source_of_truth:`, never committed here.

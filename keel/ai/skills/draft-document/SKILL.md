@@ -23,7 +23,7 @@ Then read the template for the type you are about to write: `kilagen new <type> 
 - **`gaps/`, `exceptions/` and `incidents/` nest under a year**, which must match the date the document opened.
 - **Every facet value must already exist** in `program/model/` — `domains.yml`, `capabilities.yml`, `systems.yml`. If the right value is not there, say so and ask; do not invent a vocabulary entry to make a document validate.
 - **A gap and an exception have no `status`.** Their state is derived: a gap is open until `remediated:` or `excepted_by:` is written, an exception is live until `revoked:` or `expires:`. Never add a status field to either.
-- **`evidence:` points outside the repository.** It is `[{name, url}]`. Never commit the artefact itself — the repository holds the record, not the proof.
+- **`evidence:` belongs to a requirement and lists ids** from `program/model/evidence.yml`: `evidence: [access-review]`. If the proof is not in the catalog yet, say so and propose the entry; never write a link inline, never put a period in an id, and never commit the artefact itself. The repository holds the record, not the proof.
 - **`tracker:` is a URL**, never a copy of a ticket's state.
 
 ## Do not invent facts
