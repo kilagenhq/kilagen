@@ -51,9 +51,13 @@ export function loadRegistry() {
     }
 
     if (reg.model) {
-      ['domains', 'capabilities', 'systems'].forEach(function(key) {
+      ['domains', 'capabilities', 'systems', 'evidence'].forEach(function(key) {
         if (Array.isArray(reg.model[key])) state.model[key] = reg.model[key];
       });
+      /* Keyed by evidence id, so it arrives as an object and not a list. */
+      if (reg.model.evidence_state && typeof reg.model.evidence_state === 'object') {
+        state.model.evidence_state = reg.model.evidence_state;
+      }
       if (reg.model.risk_taxonomy && typeof reg.model.risk_taxonomy === 'object') {
         state.model.risk_taxonomy = reg.model.risk_taxonomy;
       }

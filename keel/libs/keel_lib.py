@@ -294,19 +294,52 @@ def load_config() -> dict:
     return _load_yaml(cfg_path) or _DEFAULT_CONFIG
 
 
+def report_block(title: str, note: str, rows: list[tuple]) -> None:
+    """One finding of a report: its title, how many, why it matters, the rows.
+
+    Shared by the reports that are read by a person and kept by a CI: plain
+    text, one row per thing to look at, columns lined up.
+    """
+    print(f"\n{title} ({len(rows)}): {note}\n")
+    columns = max(len(row) for row in rows)
+    widths = [max(len(str(row[i])) for row in rows if i < len(row)) for i in range(columns)]
+    for row in rows:
+        # A column nobody filled is not printed: it would only push the next
+        # one to the right.
+        cells = [str(cell).ljust(widths[i]) for i, cell in enumerate(row) if widths[i]]
+        print(("  * " + "    ".join(cells)).rstrip())
+
+
+# A year, a quarter or a half, as one hyphen-separated piece of an id.
+_PERIOD_PIECE = re.compile(r"^(?:(?:19|20)\d\d|q[1-4]|h[12])$")
+
+
+def periods_in_id(entry_id: str) -> list[str]:
+    """The pieces of an evidence id that name a period, in order.
+
+    An id names the thing — ``access-review`` — and the period is a folder
+    under it. One that carries ``2026`` or ``q3`` is a new piece of evidence
+    every time the period turns.
+    """
+    return [piece for piece in entry_id.split("-") if _PERIOD_PIECE.match(piece)]
+
+
 def load_model() -> dict:
     """Load the closed vocabularies in program/model/.
 
     Returns:
         ``{"domains": [...], "capabilities": [...], "systems": [...],
-        "risk_taxonomy": {...}}``. A missing file yields an empty collection;
-        the validators are what report it as an error.
+        "evidence": [...], "evidence_state": {...}, "risk_taxonomy": {...}}``.
+        A missing file yields an empty collection; the validators are what
+        report it as an error.
     """
-    model = {"domains": [], "capabilities": [], "systems": [], "risk_taxonomy": {}}
+    model = {"domains": [], "capabilities": [], "systems": [], "evidence": [],
+             "evidence_state": {}, "risk_taxonomy": {}}
     for key, filename, list_key in (
         ("domains", "domains.yml", "domains"),
         ("capabilities", "capabilities.yml", "capabilities"),
         ("systems", "systems.yml", "systems"),
+        ("evidence", "evidence.yml", "evidence"),
     ):
         path = MODEL / filename
         if not path.is_file():
@@ -321,6 +354,16 @@ def load_model() -> dict:
             _warn(f"{path.name}: '{list_key}' is {type(items).__name__}, expected a list — skipped")
             continue
         model[key] = [i for i in items if isinstance(i, dict)]
+    state_path = MODEL / "evidence-state.yml"
+    if state_path.is_file():
+        data = _load_yaml(state_path)
+        state = data.get("evidence") if isinstance(data, dict) else None
+        if isinstance(state, dict):
+            model["evidence_state"] = {key: value for key, value in state.items()
+                                       if isinstance(value, dict)}
+        elif data is not None:
+            _warn(f"{state_path.name}: expected a mapping of evidence ids under "
+                  f"'evidence' — skipped")
     taxonomy_path = MODEL / "risk-taxonomy.yml"
     if taxonomy_path.is_file():
         data = _load_yaml(taxonomy_path)
@@ -695,6 +738,8 @@ PROGRAM_FILE_RULES: tuple[tuple[str, str | None], ...] = (
     ("model/capabilities.yml", "model-capabilities.schema.json"),
     ("model/systems.yml", "model-systems.schema.json"),
     ("model/risk-taxonomy.yml", "model-risk-taxonomy.schema.json"),
+    ("model/evidence.yml", "model-evidence.schema.json"),
+    ("model/evidence-state.yml", "model-evidence-state.schema.json"),
     ("model/frameworks/*.yml", "framework-vocab.schema.json"),
 )
 

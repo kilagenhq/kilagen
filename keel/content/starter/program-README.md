@@ -42,7 +42,8 @@ kilagen build && kilagen serve            # read it as a site
   true of an exception, which is live until it is revoked or it expires.
 - **Nothing here is confidential.** The built site is as public as this
   repository. What must not be read by whoever can read the repo does not go
-  in the repo: it goes behind an `evidence:` link.
+  in the repo: it goes in the storage the evidence catalog,
+  `model/evidence.yml`, points at.
 
 ## Making it look like yours
 

@@ -14,7 +14,7 @@ A requirement lives in the standard's frontmatter, not in its body:
 requirements:
   - ref: "1.2"
     text: Every user is identified by a unique account.
-    evidence: An account inventory showing no shared administrative accounts.
+    evidence: [account-inventory]
     frameworks:
       pci_dss: ["8"]
       nist_csf: ["PR.AA"]
@@ -23,6 +23,22 @@ requirements:
 That is what makes it addressable. A framework clause maps to `1.2`, and a gap
 or an exception is filed against `std-access-control#1.2` — never against "the
 document".
+
+The proof is declared once, in `program/model/evidence.yml`, and a requirement
+points at it by id. Several requirements may share one entry:
+
+```yaml
+evidence:
+  - id: account-inventory
+    name: Account inventory with no shared administrative accounts
+    freshness: quarterly
+    owner: role-it-manager
+    url: https://evidence.example.com/account-inventory   # the folder, never one file
+```
+
+An id never carries a period: `account-inventory`, not
+`account-inventory-q3-2026`. The periods are folders inside `url`, and the day
+the newest one was collected lives in `program/model/evidence-state.yml`.
 
 ## The traceability chain
 

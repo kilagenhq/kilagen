@@ -82,7 +82,7 @@ Rules `check` enforces: the year partition is a property of the type, not a choi
 
 Every document declares its identity (`id`, `type`, `title`, `description`), its lifecycle (`status`, `owner`, `version`, `last_reviewed`, `next_review` — immutable types carry a single date instead, and `gap` and `exception` carry no `status` at all because theirs is computed from write-once facts), its facets (`domains`, `capabilities`, `systems`, all multivalued, all validated against `model/`), and its relations (`related`, a flat list of ids whose types are derived from their prefixes).
 
-Bulky material is never committed: `evidence:` carries named links to wherever it actually lives.
+Bulky material is never committed. The proof of a requirement is declared once in the evidence catalog, `program/model/evidence.yml`, with the folder where it is kept, and the requirement's `evidence:` lists its ids; a document that summarises something larger points at the original with `source_of_truth:`.
 
 `schemas/frontmatter.schema.json` is the machine-readable source of truth; `templates/` is the readable one.
 
@@ -119,6 +119,7 @@ The narrative above never grows. Every new decision about the framework is born 
 | [adr-one-way-publishing](adrs/adr-one-way-publishing.md) | Publishing flows out of git only; bidirectional sync is rejected. |
 | [adr-lowercase-prefixed-ids](adrs/adr-lowercase-prefixed-ids.md) | Ids are lowercase, prefixed, equal to the filename; `related` is flat. |
 | [adr-record-not-evidence](adrs/adr-record-not-evidence.md) | The repository holds the record; evidence is linked, never committed. |
+| [adr-evidence-catalog](adrs/adr-evidence-catalog.md) | Evidence is declared once and referenced by id; when it was last collected is kept apart. |
 
 ## Related files
 

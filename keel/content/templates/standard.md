@@ -17,12 +17,7 @@ requirements:                # the requirements themselves — text and mappings
       REPLACE ME — one enforceable sentence. This is what a gap or an exception
       is filed against, as <this-id>#1.1.
     how_demonstrated: REPLACE ME — the method, in one sentence.
-    evidence:                # the proof itself: named links, never a committed file
-      - name: "REPLACE ME"
-        url: "https://example.com/replace-me"
-        collected: 2026-01-01      # evidence has an implicit expiry; this is what dates it
-        freshness: quarterly       # monthly | quarterly | semi-annually | annually | every-2-years | every-3-years
-        # collector: replace-me    # collectors/<name>.py refreshes the url and the date
+    evidence: []             # the proof itself: ids from program/model/evidence.yml, never a committed file
     frameworks:              # optional; omit for an internal requirement
       replace_me: ["REPLACE-ME"]
 domains: []                  # ids from program/model/domains.yml — a document may declare several
@@ -47,5 +42,6 @@ line is drawn where it is, what is deliberately out of scope.
 
 ## Evidence
 
-Where the proof lives for an audit. Link it with `evidence:` rather than
+Where the proof lives for an audit. Declare it once in
+`program/model/evidence.yml` and point at it with `evidence:` rather than
 committing it.

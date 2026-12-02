@@ -39,6 +39,14 @@ const REGISTRY = {
               { id: 'grc', name: 'Governance', description: 'Rules.', order: 2 }],
     capabilities: [{ id: 'iam.idp', name: 'Identity Provider', domain: 'iam', description: 'Auth.' }],
     systems: [{ id: 'okta', name: 'Okta' }],
+    evidence: [
+      { id: 'account-inventory', name: 'Account inventory, this quarter', url: 'https://drive.example.com/accounts', freshness: 'quarterly', collector: 'manual', owner: 'role-owner' },
+      { id: 'account-inventory-archive', name: 'Account inventory, last year', url: 'https://drive.example.com/accounts-old', freshness: 'annually' },
+    ],
+    evidence_state: {
+      'account-inventory': { collected: daysAgo(10) },
+      'account-inventory-archive': { collected: daysAgo(400) },
+    },
     risk_taxonomy: {
       severity: {
         likelihood: [{ value: 1, label: 'Negligible', note: 'Rare' }, { value: 2, label: 'Low' }, { value: 3, label: 'Medium' }],
@@ -55,10 +63,7 @@ const REGISTRY = {
     { path: 'standards/std-access-control.md', id: 'std-access-control', type: 'standard', title: 'Access Control', description: 'How access is granted.', status: 'active', owner: 'role-owner', domains: ['iam'], capabilities: ['iam.idp'], systems: ['okta'], last_reviewed: '2026-01-01', next_review: '2030-01-01', requirements: [
       { ref: '1.2', text: 'Every user has a unique account.', frameworks: { pci_dss: ['8'] },
         how_demonstrated: 'Quarterly export of every account from the identity provider.',
-        evidence: [
-          { name: 'Account inventory, this quarter', url: 'https://drive.example.com/accounts.csv', collected: daysAgo(10), freshness: 'quarterly', collector: 'manual' },
-          { name: 'Account inventory, last year', url: 'https://drive.example.com/accounts-old.csv', collected: daysAgo(400), freshness: 'annually' },
-        ] },
+        evidence: ['account-inventory', 'account-inventory-archive'] },
       /* No frameworks and no evidence: the em dash in the mapping matrix and
          the unproven row in the evidence table both need one of these. */
       { ref: '1.3', text: 'Administrative access is time-bound and approved.' },
@@ -1190,6 +1195,16 @@ describe('The requirement record', () => {
     expect(facts).toContain('collected');
     expect(facts).toContain('good until');
     expect(facts).toContain('via manual');
+  });
+
+  it('names the evidence by its id, links where it is kept and says who owns it', async () => {
+    // All three come from the catalog: the requirement itself holds only the id.
+    await openStandard('requirements');
+    const entry = document.querySelector('#main .req-ev');
+    expect(entry.querySelector('.req-ev-id').textContent).toBe('account-inventory');
+    expect(entry.querySelector('a.req-ev-name').getAttribute('href'))
+      .toBe('https://drive.example.com/accounts');
+    expect(entry.querySelector('.req-ev-facts').textContent).toContain('owner role-owner');
   });
 
   it('admits a requirement nobody has attached anything to', async () => {

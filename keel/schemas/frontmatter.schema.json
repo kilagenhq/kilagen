@@ -79,47 +79,12 @@
     },
     "evidence_array": {
       "type": "array",
-      "description": "Named links to the material that demonstrates a requirement. Held outside the repository; binaries are never committed. This belongs to a requirement, never to a document: nobody asks for 'the evidence of the Access Control Standard', they ask for the evidence that entitlements are certified.",
+      "description": "Ids of the entries in program/model/evidence.yml that demonstrate a requirement. The entry is declared once, there; several requirements may point at the same one. This belongs to a requirement, never to a document: nobody asks for 'the evidence of the Access Control Standard', they ask for the evidence that entitlements are certified.",
       "items": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "minLength": 1
-          },
-          "url": {
-            "type": "string",
-            "format": "uri",
-            "pattern": "^https?://"
-          },
-          "collected": {
-            "$ref": "#/$defs/iso_date",
-            "description": "The day this artefact was produced or refreshed. Evidence has an implicit expiry and this is what lets check say so."
-          },
-          "freshness": {
-            "type": "string",
-            "enum": [
-              "monthly",
-              "quarterly",
-              "semi-annually",
-              "annually",
-              "every-2-years",
-              "every-3-years"
-            ],
-            "description": "How often the artefact has to be renewed. The same closed set as schedule.yml, so there is one vocabulary of periodicity and not two."
-          },
-          "collector": {
-            "type": "string",
-            "pattern": "^[a-z][a-z0-9-]*$",
-            "description": "Name of the collector that refreshes this entry: collectors/<name>.py in the instance, or one shipped with the framework. A collector returns a url and a date and never writes the artefact into the repository."
-          }
-        },
-        "required": [
-          "name",
-          "url"
-        ],
-        "additionalProperties": false
-      }
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9-]*$"
+      },
+      "uniqueItems": true
     },
     "publish_field": {
       "oneOf": [

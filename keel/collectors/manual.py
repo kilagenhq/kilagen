@@ -3,21 +3,22 @@
 The plainest possible collector, and the one that proves the machinery works.
 It integrates with nothing, needs no credentials and cannot fail, which makes
 it the right thing to run first: if `kilagen update evidence --apply` moves the
-date on an entry that uses this, the whole loop — resolve, run, validate,
-rewrite the frontmatter, show the diff — is working, and everything left to do
-for a real integration is the integration itself.
+date of an entry that uses this, the whole loop — resolve, run, validate,
+write the state, show the diff — is working, and everything left to do for a
+real integration is the integration itself.
 
 It is also genuinely useful. Plenty of evidence is produced by somebody opening
 a console, exporting a report and dropping it in a folder. That is a real
 process; what it lacks is the record that it happened, which is the only part
 this repository was ever going to hold.
 
+    # program/model/evidence.yml
     evidence:
-      - name: Access review Q3 2026
-        url: https://drive.example.com/evidence/2026-Q3/access-review.csv
-        collected: 2026-09-30
+      - id: access-review
+        name: Quarterly user access review
         freshness: quarterly
         collector: manual
+        url: https://evidence.example.com/access-review
 """
 
 from __future__ import annotations

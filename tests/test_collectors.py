@@ -198,159 +198,171 @@ class CollectorNameTests(unittest.TestCase):
 
 
 class UpdateEvidenceTests(ProgramTestCase):
-    """`kilagen update evidence` over a document, not `_rewrite` in isolation."""
+    """`kilagen update evidence`: the catalog is read, the state is written."""
 
-    STANDARD = """\
-        ---
-        id: std-two-proofs
-        type: standard
-        title: Two Proofs
-        description: D
-        status: active
-        owner: role-owner
-        last_reviewed: 2026-01-01
-        next_review: 2030-01-01
-        requirements:
-        - ref: '1.1'
-          text: First
-          evidence:
-          - name: First artefact
-            url: https://old.example/one.pdf
-            collected: '2020-01-01'
-            freshness: annually
+    CATALOG = """\
+        evidence:
+          - id: access-review
+            name: Quarterly user access review
+            freshness: quarterly
             collector: manual
-        - ref: '1.2'
-          text: Second
-          evidence:
-          - name: Second artefact
-            url: https://old.example/two.pdf
-            collected: '2020-02-02'
-            freshness: annually
-            collector: manual
-        ---
+            url: https://evidence.example.com/access-review
+          - id: committee-minutes
+            name: Quarterly committee minutes
+            collector: fixed
+            url: https://evidence.example.com/committee-minutes
+          - id: pentest-report
+            name: Annual penetration test
         """
 
-    def test_every_entry_naming_one_collector_is_refreshed(self):
-        # The second entry used to re-find the first, report "unchanged", and
-        # keep its stale date — while check evidence called it current.
-        self.write("standards/std-two-proofs.md", self.STANDARD)
+    STATE = """\
+        evidence:
+          access-review:
+            collected: 2026-06-30
+          committee-minutes:
+            collected: 2026-09-30
+          pentest-report:
+            collected: 2026-03-01
+        """
+
+    # Returns what it is given: the link of the entry, and one fixed day.
+    FIXED = (
+        '"""Always the same day."""\n\n'
+        "def collect(config):\n"
+        '    return {"url": config["url"], "collected": "2026-09-30"}\n'
+    )
+
+    def setUp(self):
+        super().setUp()
+        self.write("model/evidence.yml", self.CATALOG)
+        self.write("model/evidence-state.yml", self.STATE)
+        self.collector("fixed", self.FIXED)
+
+    def collector(self, name: str, source: str):
+        folder = self.repo / "collectors"
+        folder.mkdir(exist_ok=True)
+        (folder / f"{name}.py").write_text(source, encoding="utf-8")
+
+    def _state(self) -> dict:
+        return yaml.safe_load((self.program / "model/evidence-state.yml").read_text())["evidence"]
+
+    def _files(self) -> dict:
+        return {str(p.relative_to(self.program)): p.read_text(encoding="utf-8")
+                for p in self.program.rglob("*") if p.is_file()}
+
+    def test_apply_records_the_new_date_in_the_state(self):
+        result, _ = _quiet(collect_evidence.main, apply=True)
+        self.assertEqual(result, 0)
+        self.assertEqual(str(self._state()["access-review"]["collected"]),
+                         date.today().isoformat())
+
+    def test_only_the_state_file_is_written(self):
+        before = self._files()
+        _quiet(collect_evidence.main, apply=True)
+        after = self._files()
+        changed = {path for path in after if after[path] != before.get(path)}
+        self.assertEqual(changed, {"model/evidence-state.yml"})
+
+    def test_without_apply_nothing_is_written(self):
+        before = self._files()
+        _, report = _quiet(collect_evidence.main, apply=False)
+        self.assertEqual(self._files(), before)
+        self.assertIn("Nothing written. Add --apply to record it.", report)
+
+    def test_evidence_with_no_collector_keeps_its_date(self):
+        _quiet(collect_evidence.main, apply=True)
+        self.assertEqual(str(self._state()["pentest-report"]["collected"]), "2026-03-01")
+
+    def test_a_date_that_did_not_move_is_reported_unchanged(self):
+        _, report = _quiet(collect_evidence.main, apply=False)
+        self.assertIn("Unchanged (1)", report)
+        self.assertIn("  * committee-minutes    2026-09-30    fixed", report)
+
+    def test_the_report_names_what_was_collected(self):
+        _, report = _quiet(collect_evidence.main, apply=False)
+        self.assertIn("Evidence:  3 declared (2 with a collector)", report)
+        self.assertIn("Collected (1)", report)
+        self.assertIn(f"  * access-review    2026-06-30 -> {date.today().isoformat()}    manual",
+                      report)
+
+    def test_a_first_collection_adds_the_entry_to_the_state(self):
+        self.write("model/evidence-state.yml", "evidence: {}\n")
+        _quiet(collect_evidence.main, apply=True)
+        self.assertEqual(sorted(self._state()), ["access-review", "committee-minutes"])
+
+    def test_running_it_twice_writes_the_same_file(self):
+        _quiet(collect_evidence.main, apply=True)
+        first = (self.program / "model/evidence-state.yml").read_text()
         _, report = _quiet(collect_evidence.main, apply=True)
+        self.assertEqual((self.program / "model/evidence-state.yml").read_text(), first)
+        self.assertIn("Nothing to record.", report)
 
-        text = (self.program / "standards" / "std-two-proofs.md").read_text()
-        requirements = yaml.safe_load(text.split("---")[1])["requirements"]
-        dates = [str(r["evidence"][0]["collected"]) for r in requirements]
-        self.assertEqual(dates, [date.today().isoformat()] * 2, report)
+    def test_what_is_written_is_a_valid_state_file(self):
+        from kilagen.libs import validate_frontmatter as vf
+        _quiet(collect_evidence.main, apply=True)
+        self.assertEqual(vf.validate_vocabularies(), [])
 
-        names = [r["evidence"][0]["name"] for r in requirements]
-        self.assertEqual(names, ["First artefact", "Second artefact"],
-                         "one entry's identity leaked into the other")
+    def test_the_collector_is_handed_the_entry_and_its_last_date(self):
+        self.collector("fixed", (
+            "def collect(config):\n"
+            "    assert config['id'] == 'committee-minutes', config\n"
+            "    assert config['name'] == 'Quarterly committee minutes', config\n"
+            "    assert config['collected'] == '2026-09-30', config\n"
+            '    return {"url": config["url"], "collected": "2026-09-30"}\n'))
+        _, report = _quiet(collect_evidence.main, apply=False)
+        self.assertNotIn("Failed", report)
 
-    def test_the_collector_module_is_executed_once_per_run(self):
-        self.write("standards/std-two-proofs.md", self.STANDARD)
-        calls = []
-        real = collect_evidence.load
+    def test_a_collector_runs_once_per_evidence_however_many_requirements_use_it(self):
+        for text in ("Access is granted through an approved request.",
+                     "Every user has a unique account."):
+            self.edit("standards/std-access-control.md", f"    text: {text}\n",
+                      f"    text: {text}\n    evidence: [committee-minutes]\n")
+        marker = self.repo / "calls.txt"
+        self.collector("fixed", (
+            "from pathlib import Path\n"
+            "def collect(config):\n"
+            f"    with open({str(marker)!r}, 'a') as out:\n"
+            "        out.write(config['id'] + '\\n')\n"
+            '    return {"url": config["url"], "collected": "2026-09-30"}\n'))
+        _quiet(collect_evidence.main, apply=False)
+        self.assertEqual(marker.read_text().split(), ["committee-minutes"])
 
-        def counting(name, root=None, cache=None):
-            calls.append(name)
-            return real(name, root, cache)
+    def test_a_collector_that_fails_does_not_stop_the_others(self):
+        self.collector("fixed", "def collect(config):\n    raise RuntimeError('no access')\n")
+        result, report = _quiet(collect_evidence.main, apply=True)
+        self.assertEqual(result, 1)
+        self.assertIn("Failed (1)", report)
+        self.assertIn("fixed raised RuntimeError: no access", report)
+        self.assertIn("1 collector failed.", report)
+        # The one that worked is recorded, and the one that failed keeps its date.
+        self.assertEqual(str(self._state()["access-review"]["collected"]),
+                         date.today().isoformat())
+        self.assertEqual(str(self._state()["committee-minutes"]["collected"]), "2026-09-30")
 
-        collect_evidence.load = counting
-        try:
-            _quiet(collect_evidence.main, apply=False)
-        finally:
-            collect_evidence.load = real
-        self.assertEqual(len(calls), 2, "load is called per entry")
-        # ...but the module behind it is only executed once, via the cache.
+    def test_a_date_in_the_future_is_not_believed(self):
+        self.collector("fixed", (
+            "def collect(config):\n"
+            '    return {"url": config["url"], "collected": "2999-01-01"}\n'))
+        _, report = _quiet(collect_evidence.main, apply=True)
+        self.assertIn("a date in the future", report)
+        self.assertEqual(str(self._state()["committee-minutes"]["collected"]), "2026-09-30")
 
+    def test_another_link_is_reported_and_the_catalog_is_left_alone(self):
+        self.collector("fixed", (
+            "def collect(config):\n"
+            '    return {"url": "https://evidence.example.com/moved", "collected": "2026-09-30"}\n'))
+        catalog = (self.program / "model/evidence.yml").read_text()
+        _, report = _quiet(collect_evidence.main, apply=True)
+        self.assertIn("Link differs (1)", report)
+        self.assertIn("collector: https://evidence.example.com/moved", report)
+        self.assertEqual((self.program / "model/evidence.yml").read_text(), catalog)
 
-class RewriteTests(unittest.TestCase):
-    """`update evidence --apply` edits the user's own frontmatter in place.
-
-    It works on text rather than round-tripping YAML, because reformatting a
-    whole document to change two lines is not a diff anybody wants to review.
-    The price of that choice is that every shape a person might have written
-    has to be handled, so each one here is a shape that appears in real files.
-    """
-
-    FRESH = {"url": "https://new.example/report.pdf", "collected": "2026-09-21"}
-
-    def _apply(self, text: str):
-        return collect_evidence._rewrite(text, "manual", self.FRESH)
-
-    def _entry(self, text: str, index: int = 0) -> dict:
-        """Parse the result and hand back one evidence entry."""
-        import yaml
-        front = yaml.safe_load(text.split("---")[1])
-        return front["requirements"][0]["evidence"][index]
-
-    def test_it_replaces_the_pointer_and_the_date(self):
-        text = ("---\nrequirements:\n- ref: '1.1'\n  evidence:\n  - name: A\n"
-                "    url: https://old.example/a.pdf\n    collected: '2026-01-01'\n"
-                "    collector: manual\n---\nbody\n")
-        out, changed = self._apply(text)
-        self.assertTrue(changed)
-        entry = self._entry(out)
-        self.assertEqual(entry["url"], self.FRESH["url"])
-        self.assertEqual(str(entry["collected"]), self.FRESH["collected"])
-        self.assertTrue(out.endswith("body\n"), "the body must be untouched")
-
-    def test_it_adds_a_date_to_an_entry_that_never_had_one(self):
-        text = ("---\nrequirements:\n- ref: '1.1'\n  evidence:\n  - name: A\n"
-                "    url: https://old.example/a.pdf\n    collector: manual\n---\n")
-        out, changed = self._apply(text)
-        self.assertTrue(changed)
-        self.assertEqual(str(self._entry(out)["collected"]), self.FRESH["collected"])
-
-    def test_it_leaves_alone_an_entry_that_names_no_collector(self):
-        text = ("---\nrequirements:\n- ref: '1.1'\n  evidence:\n"
-                "  - name: A\n    url: https://old.example/a.pdf\n    collected: '2026-01-01'\n"
-                "  - name: B\n    url: https://old.example/b.pdf\n    collected: '2026-02-02'\n"
-                "    collector: manual\n---\n")
-        out, _ = self._apply(text)
-        self.assertEqual(self._entry(out, 0)["url"], "https://old.example/a.pdf")
-        self.assertEqual(self._entry(out, 1)["url"], self.FRESH["url"])
-
-    def test_it_keeps_one_kind_of_line_ending(self):
-        """A file written on Windows must not come back half converted."""
-        text = ("---\r\nrequirements:\r\n- ref: '1.1'\r\n  evidence:\r\n  - name: A\r\n"
-                "    url: https://old.example/a.pdf\r\n    collected: '2026-01-01'\r\n"
-                "    collector: manual\r\n---\r\n")
-        out, changed = self._apply(text)
-        self.assertTrue(changed)
-        endings = {line.endswith("\r") for line in out.split("\n") if line}
-        self.assertEqual(endings, {True}, "the rewrite left mixed line endings")
-
-    def test_it_survives_indentation_nobody_else_uses(self):
-        text = ("---\nrequirements:\n    - ref: '1.1'\n      evidence:\n"
-                "          - name: A\n            url: https://old.example/a.pdf\n"
-                "            collected: '2026-01-01'\n            collector: manual\n---\n")
-        out, changed = self._apply(text)
-        self.assertTrue(changed)
-        self.assertEqual(self._entry(out)["url"], self.FRESH["url"])
-
-    def test_a_name_with_a_colon_is_not_treated_as_a_key(self):
-        text = ("---\nrequirements:\n- ref: '1.1'\n  evidence:\n"
-                "  - name: 'Q3: the access review'\n    url: https://old.example/a.pdf\n"
-                "    collected: '2026-01-01'\n    collector: manual\n---\n")
-        out, _ = self._apply(text)
-        self.assertEqual(self._entry(out)["name"], "Q3: the access review")
-        self.assertEqual(self._entry(out)["url"], self.FRESH["url"])
-
-    def test_it_reports_no_change_when_the_collector_returns_what_is_there(self):
-        """Idempotence: running it twice must not produce a second diff."""
-        text = ("---\nrequirements:\n- ref: '1.1'\n  evidence:\n  - name: A\n"
-                f"    url: https://new.example/report.pdf\n    collected: '2026-09-21'\n"
-                "    collector: manual\n---\n")
-        out, changed = self._apply(text)
-        self.assertFalse(changed, "nothing moved, so nothing should be rewritten")
-        self.assertEqual(out, text)
-
-    def test_an_entry_for_another_collector_is_not_touched(self):
-        text = ("---\nrequirements:\n- ref: '1.1'\n  evidence:\n  - name: A\n"
-                "    url: https://old.example/a.pdf\n    collector: somebody-else\n---\n")
-        out, changed = self._apply(text)
-        self.assertFalse(changed)
-        self.assertEqual(out, text)
+    def test_a_program_with_no_collector_has_nothing_to_run(self):
+        self.write("model/evidence.yml",
+                   "evidence:\n  - id: pentest-report\n    name: Annual penetration test\n")
+        result, report = _quiet(collect_evidence.main, apply=True)
+        self.assertEqual(result, 0)
+        self.assertIn("Nothing to run", report)
 
 
 if __name__ == "__main__":

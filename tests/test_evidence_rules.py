@@ -45,7 +45,8 @@ class OneVocabularyOfPeriodicityTests(unittest.TestCase):
     """
 
     def _freshness_enum(self) -> set[str]:
-        defs = _schema("frontmatter.schema.json")["$defs"]
+        # The catalog is the one place an evidence entry is described.
+        defs = _schema("model-evidence.schema.json")
         found = []
 
         def walk(node):
@@ -119,15 +120,17 @@ class FreshnessContractTests(unittest.TestCase):
     def test_check_evidence_agrees_with_the_table(self):
         """Run each case through `collect` and read back which bucket it fell in."""
         for case in self.spec["cases"]:
-            item = {"name": "Artefact", "url": "https://example.com/a.pdf"}
-            for key in ("collected", "freshness"):
-                if case.get(key):
-                    item[key] = case[key]
+            entry = {"id": "artefact", "name": "Artefact"}
+            if case.get("freshness"):
+                entry["freshness"] = case["freshness"]
+            model = {"evidence": [entry], "evidence_state": {}}
+            if case.get("collected"):
+                model["evidence_state"]["artefact"] = {"collected": case["collected"]}
             documents = [{
                 "type": "standard", "id": "std-x", "path": "standards/std-x.md",
-                "requirements": [{"ref": "1.1", "text": "One", "evidence": [item]}],
+                "requirements": [{"ref": "1.1", "text": "One", "evidence": ["artefact"]}],
             }]
-            found = collect(documents, today=self.today)
+            found = collect(documents, model, today=self.today)
 
             with self.subTest(**case):
                 if case["verdict"] == "undated":
@@ -135,7 +138,7 @@ class FreshnessContractTests(unittest.TestCase):
                     self.assertEqual(found["stale"], [])
                 elif case["verdict"] == "stale":
                     self.assertEqual(len(found["stale"]), 1, "should have expired")
-                    self.assertEqual(found["stale"][0][0], case["expires"])
+                    self.assertEqual(found["stale"][0][1], f"expired {case['expires']}")
                 else:
                     # `current` and `no-window` are both "nothing to report".
                     self.assertEqual(found["stale"], [])

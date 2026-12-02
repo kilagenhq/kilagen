@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""Run the collectors named on a requirement's evidence and refresh its pointer.
+"""Run the collector each evidence names and record the day it was collected.
 
 A collector goes and gets the artefact that proves a requirement — the access
 review export, the pentest report, the configuration snapshot — puts it wherever
-the organisation keeps such things, and comes back with two facts: where it now
+the organisation keeps such things, and comes back with two facts: where it
 lives, and the day it was produced.
 
-**Those two facts are the only thing written into the repository.** Not the CSV,
-not the PDF, not a copy of anything. A committed blob is recoverable by hash
+**The day is the only thing written into the repository**, and into one file:
+``model/evidence-state.yml``. The catalog, where the evidence is declared, is
+never rewritten: where an evidence is kept almost never changes, so a link the
+collector found that differs from the catalog's is reported for a person to
+settle. Not the CSV, not the PDF, not a copy of anything. A committed blob is recoverable by hash
 long after it is deleted, the clone grows without bound, and evidence is exactly
 the category most likely to hold personal data — which is why `check` refuses
 binaries under `program/` and why this refuses to write one.
@@ -29,7 +32,7 @@ from pathlib import Path
 from types import ModuleType
 
 from . import keel_lib
-from .keel_lib import KEEL, scan_documents
+from .keel_lib import KEEL
 
 # PROGRAM is read through the module rather than imported by name: a from-import
 # freezes the value at import time, which is the one thing that makes a lib
@@ -84,7 +87,7 @@ def load(name: str, root: Path | None = None, cache: dict | None = None) -> Modu
     """Import a collector module by name, without putting it on sys.path.
 
     ``cache`` holds one module per name for the run: a collector named by
-    several requirements would otherwise be executed once per entry, repeating
+    several entries would otherwise be executed once per entry, repeating
     whatever its import does — authenticating, opening a session, reading a
     credential.
     """
@@ -118,177 +121,117 @@ def _validate(result: object, name: str) -> dict:
     return {"url": url, "collected": collected}
 
 
-def _locate(lines: list[str], name: str, occurrence: int = 0) -> tuple[int, int] | None:
-    """The line span of the nth evidence entry naming this collector.
+STATE_FILE = "evidence-state.yml"
+STATE_HEADER = (
+    "# The day each entry of the evidence catalog was last collected.\n"
+    "# 'kilagen update evidence' rewrites this file: a comment added here is not kept.\n"
+)
 
-    Indexed rather than first-match: one document may prove several
-    requirements with the same collector, and each of those entries has its own
-    url and its own date.
+REPORTS = (
+    ("collected", "Collected", "a newer date was found."),
+    ("unchanged", "Unchanged", "the collector found what is already recorded."),
+    ("link", "Link differs",
+     "the collector found another link than the catalog's. Nothing is changed: "
+     "set `url:` in model/evidence.yml if the collector is right."),
+    ("failed", "Failed", "the collector could not be run or believed."),
+)
+
+
+def state_text(state: dict[str, dict]) -> str:
+    """The whole state file, as it is written.
+
+    Regenerated rather than edited: nobody writes this file by hand in a way
+    worth preserving, and a file that is always written the same way has a
+    diff that is only ever the dates that moved.
     """
-    seen = 0
-    # An entry is a "- name:" line, then the keys indented under it, one of
-    # which names this collector.
-    for start in range(len(lines)):
-        if not re.match(r"^\s*-\s+name:", lines[start]):
-            continue
-        indent = len(lines[start]) - len(lines[start].lstrip())
-        end = start + 1
-        while end < len(lines):
-            line = lines[end]
-            if not line.strip():
-                break
-            current = len(line) - len(line.lstrip())
-            if current <= indent:
-                break
-            end += 1
-        if not any(re.match(r"^\s*collector:\s*" + re.escape(name) + r"\s*$", x)
-                   for x in lines[start:end]):
-            continue
-        if seen == occurrence:
-            return start, end
-        seen += 1
-    return None
+    out = [STATE_HEADER, "evidence:"]
+    if not state:
+        return "".join(out) + " {}\n"
+    out.append("\n")
+    for entry_id, values in state.items():
+        out.append(f"  {entry_id}:\n")
+        for key, value in values.items():
+            out.append(f"    {key}: '{value}'\n")
+    return "".join(out)
 
 
-def _rewrite(text: str, name: str, fresh: dict, occurrence: int = 0) -> tuple[str, bool]:
-    """Replace the url and collected of one entry that names this collector.
+def run(catalog: list[dict], state: dict[str, dict]) -> tuple[dict[str, list[tuple]], dict[str, dict]]:
+    """Run each entry's collector once and say what it found.
 
-    Line by line, not with one regex over the whole file. The obvious pattern
-    for "a list item and the keys under it" pairs a lazy quantifier with
-    ``re.S``, and ``.*`` then matches newlines: on a document of any size that
-    backtracks until it looks like a hang, which is exactly what it did.
-
-    Text rather than a YAML round-trip, because the frontmatter of a program
-    document is written by people and reformatting all of it to change two
-    lines is not a diff anybody wants to review.
+    Returns the rows of each report and the state as it would be written. An
+    entry whose collector failed keeps the date it had.
     """
-    lines = text.split("\n")
-    span = _locate(lines, name, occurrence)
-    if span is not None:
-        start, end = span
-        entry = lines[start:end]
-        indent = len(lines[start]) - len(lines[start].lstrip())
+    found: dict[str, list[tuple]] = {key: [] for key, _, _ in REPORTS}
+    fresh_state = {entry_id: dict(values) for entry_id, values in state.items()
+                   if isinstance(values, dict)}
+    loaded: dict[str, ModuleType] = {}
+    for entry in catalog:
+        name = entry.get("collector")
+        entry_id = entry.get("id")
+        if not name or not isinstance(entry_id, str):
+            continue
+        before = fresh_state.get(entry_id, {}).get("collected")
+        # The collector is handed the entry as it is declared, plus the date it
+        # was last collected: enough to decide what to fetch without a second
+        # configuration file.
+        config = dict(entry)
+        if before:
+            config["collected"] = before
+        try:
+            module = load(name, cache=loaded)
+            fresh = _validate(module.collect(config), name)
+        except CollectorError as err:
+            found["failed"].append((entry_id, str(err)))
+            continue
+        except Exception as err:  # a collector is somebody else's code
+            found["failed"].append((entry_id, f"{name} raised {type(err).__name__}: {err}"))
+            continue
 
-        changed = False
-        seen_collected = False
-        seen_url = False
-        for i, line in enumerate(entry):
-            # A file written on Windows has \r on every line, and `.*$` eats it.
-            # Replacing a line without putting it back leaves one file with two
-            # kinds of line ending, which turns a two-line change into a diff
-            # that looks like something happened to the whole block.
-            eol = "\r" if line.endswith("\r") else ""
-            if re.match(r"^\s*url:", line):
-                seen_url = True
-                replacement = re.sub(r"^(\s*url:\s*).*$",
-                                     lambda m: m.group(1) + fresh["url"] + eol, line)
-                if replacement != line:
-                    entry[i] = replacement
-                    changed = True
-            elif re.match(r"^\s*collected:", line):
-                seen_collected = True
-                replacement = re.sub(r"^(\s*collected:\s*).*$",
-                                     lambda m: m.group(1) + "'" + fresh["collected"] + "'" + eol, line)
-                if replacement != line:
-                    entry[i] = replacement
-                    changed = True
-        if not seen_url:
-            # `url` is required by the schema, and this verb does not validate.
-            # Writing the date while dropping the url, then printing both, is
-            # the one outcome worse than refusing.
-            return text, False
-        if not seen_collected:
-            pad = " " * (indent + 2)
-            tail = "\r" if entry and entry[-1].endswith("\r") else ""
-            entry.append(f"{pad}collected: '{fresh['collected']}'{tail}")
-            changed = True
-        if not changed:
-            return text, False
-        return "\n".join(lines[:start] + entry + lines[end:]), True
-
-    return text, False
+        if fresh["url"] != entry.get("url"):
+            found["link"].append((entry_id, f"catalog: {entry.get('url') or 'none'}",
+                                  f"collector: {fresh['url']}"))
+        if fresh["collected"] == before:
+            found["unchanged"].append((entry_id, str(before), name))
+            continue
+        moved = f"{before} -> {fresh['collected']}" if before else fresh["collected"]
+        found["collected"].append((entry_id, moved, name))
+        fresh_state.setdefault(entry_id, {})["collected"] = fresh["collected"]
+    return found, fresh_state
 
 
 def main(apply: bool = False) -> int:
-    documents = scan_documents()
-    wanted = []
-    for doc in documents:
-        if doc.get("type") != "standard":
-            continue
-        for req in doc.get("requirements") or []:
-            if not isinstance(req, dict):
-                continue
-            for item in req.get("evidence") or []:
-                if isinstance(item, dict) and item.get("collector"):
-                    wanted.append((doc, req, item))
+    model = keel_lib.load_model()
+    catalog = [e for e in model.get("evidence") or [] if isinstance(e, dict)]
+    state = model.get("evidence_state") or {}
+    with_collector = [e for e in catalog if e.get("collector")]
 
-    if not wanted:
-        print("No evidence declares a collector. Nothing to run.")
-        print("Add `collector: <name>` to an evidence entry, and a "
+    print("Evidence update\n")
+    print(f"Evidence:  {len(catalog)} declared ({len(with_collector)} with a collector)")
+    if not with_collector:
+        print("\nNothing to run: no evidence declares a collector.")
+        print("Add `collector: <name>` to an entry of program/model/evidence.yml, and a "
               "collectors/<name>.py beside program/.")
         return 0
 
-    print(f"{len(wanted)} evidence entr{'y' if len(wanted) == 1 else 'ies'} "
-          f"declare{'s' if len(wanted) == 1 else ''} a collector.\n")
-
-    failures = 0
-    # How many entries naming this collector this document has already had
-    # rewritten. Without it every entry after the first would re-find the
-    # first one, and be reported "unchanged" while keeping a stale pointer.
-    done: dict[tuple[str, str], int] = {}
-    loaded: dict[str, ModuleType] = {}
-    for doc, req, item in wanted:
-        name = item["collector"]
-        where = f"{doc.get('id', '')}#{req.get('ref', '')} — {item.get('name', '')}"
-        occurrence = done.get((doc["path"], name), 0)
-        done[(doc["path"], name)] = occurrence + 1
-        try:
-            module = load(name, cache=loaded)
-            fresh = _validate(module.collect(dict(item)), name)
-        except CollectorError as err:
-            print(f"  {where}\n    FAILED — {err}")
-            failures += 1
-            continue
-        except Exception as err:  # a collector is somebody else's code
-            print(f"  {where}\n    FAILED — {name} raised {type(err).__name__}: {err}")
-            failures += 1
-            continue
-
-        path = keel_lib.PROGRAM / doc["path"]
-        try:
-            text = path.read_text(encoding="utf-8")
-        except OSError as err:
-            # Each write is atomic; the run is not. Without this the traceback
-            # replaces the summary, and the user is left with some entries
-            # recorded, some not, and no list of which.
-            print(f"  {where}\n    FAILED — could not read {doc['path']}: {err}")
-            failures += 1
-            continue
-        new_text, changed = _rewrite(text, name, fresh, occurrence)
-        if not changed:
-            if _locate(text.split("\n"), name, occurrence) is None:
-                # The entry is in the parsed frontmatter but its text could not
-                # be found. Saying "unchanged" here would report a pointer as
-                # current that was never written.
-                print(f"  {where}\n    FAILED — could not find this entry in "
-                      f"{doc['path']} to rewrite it")
-                failures += 1
-            else:
-                print(f"  {where}\n    unchanged ({fresh['collected']})")
-            continue
-        print(f"  {where}\n    -> {fresh['url']}  collected {fresh['collected']}")
-        if apply:
-            try:
-                keel_lib.write_text_atomic(path, new_text)
-            except OSError as err:
-                print(f"    FAILED — could not write {doc['path']}: {err}")
-                failures += 1
+    found, fresh_state = run(catalog, state)
+    for key, title, note in REPORTS:
+        if found[key]:
+            keel_lib.report_block(title, note, found[key])
 
     print()
+    failures = len(found["failed"])
     if failures:
-        print(f"{failures} collector(s) failed.")
-    if apply:
-        print("Written. Review with: git diff")
+        print(f"{failures} collector{'' if failures == 1 else 's'} failed.")
+    where = f"program/model/{STATE_FILE}"
+    if not found["collected"]:
+        print("Nothing to record.")
+    elif not apply:
+        print("Nothing written. Add --apply to record it.")
     else:
-        print("Nothing written. Re-run with --apply to record the new pointers.")
+        try:
+            keel_lib.write_text_atomic(keel_lib.MODEL / STATE_FILE, state_text(fresh_state))
+        except OSError as err:
+            print(f"FAILED — could not write {where}: {err}")
+            return 1
+        print(f"Written to {where}. Review with: git diff")
     return 1 if failures else 0

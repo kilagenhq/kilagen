@@ -8,7 +8,7 @@ description: >
 status: active
 owner: role-maintainer
 decided: 2026-09-18
-related: [adr-no-capability-assessment, adr-gaps-are-documents-not-a-register, adr-record-not-evidence]
+related: [adr-no-capability-assessment, adr-gaps-are-documents-not-a-register, adr-record-not-evidence, adr-evidence-catalog]
 ---
 
 # Truth boundaries between the repository, the tracker and the estate

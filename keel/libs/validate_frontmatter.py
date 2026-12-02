@@ -278,6 +278,8 @@ _VOCABULARIES = (
     ("model/capabilities.yml", "model-capabilities.schema.json", True),
     ("model/systems.yml", "model-systems.schema.json", False),
     ("model/risk-taxonomy.yml", "model-risk-taxonomy.schema.json", False),
+    ("model/evidence.yml", "model-evidence.schema.json", False),
+    ("model/evidence-state.yml", "model-evidence-state.schema.json", False),
     ("publish.yml", "publish.schema.json", False),
 )
 

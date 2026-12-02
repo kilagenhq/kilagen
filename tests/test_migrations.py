@@ -16,6 +16,8 @@ import contextlib
 import io
 import unittest
 
+import yaml
+
 from kilagen import SCHEMA_VERSION, cli, migrations
 from kilagen.libs import keel_lib
 
@@ -79,13 +81,15 @@ class BetweenTests(unittest.TestCase):
         # nobody tried. The count is the reminder.
         self.assertEqual([m.name for m in self._real_discover()],
                          ["m002_decisions_and_derived_state",
-                          "m003_evidence_and_derived_supersession"])
+                          "m003_evidence_and_derived_supersession",
+                          "m004_evidence_catalog"])
 
     def test_the_chain_reaches_the_version_this_release_speaks(self):
         chain = migrations.between(1, SCHEMA_VERSION)
         self.assertEqual([m.name for m in chain],
                          ["m002_decisions_and_derived_state",
-                          "m003_evidence_and_derived_supersession"])
+                          "m003_evidence_and_derived_supersession",
+                          "m004_evidence_catalog"])
 
 
 SCHEMA_1_DECISION = """\
@@ -486,3 +490,219 @@ class MigrationThreeTests(ProgramTestCase):
         self._apply()
         self.assertEqual({p: p.read_text() for p in self.program.rglob("*.md")},
                          after_first)
+
+
+SCHEMA_3_STANDARD = """\
+---
+id: std-access-control
+type: standard
+title: "Access Control"
+description: How access is granted and removed.
+status: active
+owner: role-owner
+domains: [iam]
+last_reviewed: 2026-01-01
+next_review: 2030-01-01
+requirements:
+  - ref: "1.1"
+    text: Access is reviewed every quarter.
+    how_demonstrated: The signed review of each system.
+    evidence:
+      - name: "Access review"
+        url: "https://example.com/access-review"
+        collected: 2026-09-30
+        freshness: quarterly
+        collector: manual
+    frameworks:
+      pci_dss: ["7"]
+  - ref: "1.2"
+    text: Leavers lose access within one day.
+    evidence:
+      - name: "Access review"
+        url: "https://example.com/access-review"
+        collected: 2026-09-30
+        freshness: quarterly
+        collector: manual
+      - name: "Offboarding log: leavers"
+        url: "https://example.com/offboarding"
+    frameworks:
+      pci_dss: ["8"]
+  - ref: "1.3"
+    text: Nobody has been asked to prove this one yet.
+---
+
+# Access Control
+"""
+
+# The same thing as a YAML dumper writes it: the list at its key's own indent.
+SCHEMA_3_FLUSH = """\
+---
+id: std-logging
+type: standard
+title: "Logging"
+description: What is logged and kept.
+status: active
+owner: role-owner
+last_reviewed: 2026-01-01
+next_review: 2030-01-01
+requirements:
+- ref: '1.1'
+  text: Log sources are collected centrally.
+  evidence:
+  - name: Log source coverage Q3 2026
+    url: https://example.com/log-coverage.pdf
+    collected: '2026-08-31'
+    freshness: quarterly
+  frameworks:
+    pci_dss:
+    - '9'
+- ref: '1.2'
+  text: Alerts reach a human.
+---
+
+# Logging
+"""
+
+
+class MigrationFourTests(ProgramTestCase):
+    """Schema 3 -> 4 against a program on disk: inline evidence to the catalog."""
+
+    STANDARD = "standards/std-access-control.md"
+
+    def setUp(self):
+        super().setUp()
+        self.write(self.STANDARD, SCHEMA_3_STANDARD)
+        self.step = migrations.between(3, 4)[0]
+
+    def _apply(self, dry_run=False):
+        return self.step.apply(self.program, dry_run=dry_run)
+
+    def _text(self, rel):
+        return (self.program / rel).read_text(encoding="utf-8")
+
+    def _yaml(self, rel):
+        return yaml.load(self._text(rel), Loader=keel_lib.StringLoader)
+
+    def _tree(self):
+        return {str(p.relative_to(self.program)): p.read_text(encoding="utf-8")
+                for p in self.program.rglob("*") if p.is_file()}
+
+    def documents_by_id(self):
+        return {doc["id"]: doc for doc in self.documents()}
+
+    def test_a_requirement_keeps_only_the_id(self):
+        self._apply()
+        reqs = {r["ref"]: r for r in self.documents_by_id()["std-access-control"]["requirements"]}
+        self.assertEqual(reqs["1.1"]["evidence"], ["access-review"])
+        self.assertEqual(reqs["1.2"]["evidence"], ["access-review", "offboarding-log-leavers"])
+        self.assertNotIn("evidence", reqs["1.3"])
+
+    def test_everything_else_on_the_requirement_is_left_alone(self):
+        self._apply()
+        reqs = {r["ref"]: r for r in self.documents_by_id()["std-access-control"]["requirements"]}
+        self.assertEqual(reqs["1.1"]["how_demonstrated"], "The signed review of each system.")
+        self.assertEqual(reqs["1.1"]["frameworks"], {"pci_dss": ["7"]})
+        self.assertEqual(reqs["1.2"]["frameworks"], {"pci_dss": ["8"]})
+        self.assertIn("# Access Control", self._text(self.STANDARD))
+
+    def test_the_entry_is_declared_in_the_catalog(self):
+        self._apply()
+        self.assertEqual(self._yaml("model/evidence.yml")["evidence"], [
+            {"id": "access-review", "name": "Access review", "freshness": "quarterly",
+             "collector": "manual", "url": "https://example.com/access-review"},
+            {"id": "offboarding-log-leavers", "name": "Offboarding log: leavers",
+             "url": "https://example.com/offboarding"},
+        ])
+
+    def test_two_identical_entries_become_one(self):
+        self._apply()
+        ids = [e["id"] for e in self._yaml("model/evidence.yml")["evidence"]]
+        self.assertEqual(ids.count("access-review"), 1)
+
+    def test_the_date_goes_to_the_state_and_not_to_the_catalog(self):
+        self._apply()
+        self.assertEqual(self._yaml("model/evidence-state.yml")["evidence"],
+                         {"access-review": {"collected": "2026-09-30"}})
+        self.assertNotIn("collected", self._text("model/evidence.yml"))
+
+    def test_a_list_at_its_keys_own_indent_is_read_too(self):
+        self.write("standards/std-logging.md", SCHEMA_3_FLUSH)
+        self._apply()
+        reqs = self.documents_by_id()["std-logging"]["requirements"]
+        self.assertEqual(reqs[0]["evidence"], ["log-source-coverage-q3-2026"])
+        self.assertEqual(reqs[0]["frameworks"], {"pci_dss": ["9"]})
+        self.assertEqual(reqs[1]["ref"], "1.2")
+
+    def test_an_id_that_came_out_dated_is_named_for_a_person_to_fix(self):
+        self.write("standards/std-logging.md", SCHEMA_3_FLUSH)
+        lines = self._apply()
+        self.assertTrue(any("NEEDS YOU" in line and "log-source-coverage-q3-2026" in line
+                            for line in lines), lines)
+        self.assertFalse(any("NEEDS YOU" in line and "'access-review'" in line for line in lines))
+
+    def test_the_same_id_with_different_content_is_refused(self):
+        self.edit(self.STANDARD,
+                  '      - name: "Offboarding log: leavers"\n        url: "https://example.com/offboarding"',
+                  '      - name: "Access Review"\n        url: "https://example.com/another-review"')
+        before = self._tree()
+        with self.assertRaises(migrations.MigrationError) as caught:
+            self._apply()
+        self.assertIn("'access-review'", str(caught.exception))
+        self.assertEqual(self._tree(), before)
+
+    def test_a_block_it_cannot_read_in_full_is_refused(self):
+        # Flow style parses to the same entries, and there is no block to rewrite.
+        self.edit(self.STANDARD,
+                  '      - name: "Offboarding log: leavers"\n        url: "https://example.com/offboarding"\n',
+                  "")
+        self.edit(self.STANDARD, "    text: Nobody has been asked to prove this one yet.\n",
+                  "    text: Nobody has been asked to prove this one yet.\n"
+                  '    evidence: [{name: "Inline", url: "https://example.com/inline"}]\n')
+        before = self._tree()
+        with self.assertRaises(migrations.MigrationError):
+            self._apply()
+        self.assertEqual(self._tree(), before)
+
+    def test_a_dry_run_writes_nothing(self):
+        before = self._tree()
+        lines = self._apply(dry_run=True)
+        self.assertTrue(lines)
+        self.assertEqual(self._tree(), before)
+
+    def test_running_it_twice_is_running_it_once(self):
+        self._apply()
+        after_first = self._tree()
+        self.assertEqual(self._apply(), [])
+        self.assertEqual(self._tree(), after_first)
+
+    def test_a_run_interrupted_after_the_catalog_was_written_can_be_finished(self):
+        self._apply()
+        catalog = self._text("model/evidence.yml")
+        state = self._text("model/evidence-state.yml")
+        self.write(self.STANDARD, SCHEMA_3_STANDARD)
+        self._apply()
+        self.assertEqual(self._text("model/evidence.yml"), catalog)
+        self.assertEqual(self._text("model/evidence-state.yml"), state)
+        self.assertIn("evidence: [access-review]", self._text(self.STANDARD))
+
+    def test_a_program_with_no_evidence_gets_no_empty_files(self):
+        self.write(self.STANDARD, SCHEMA_3_STANDARD.split("requirements:")[0]
+                   + 'requirements:\n  - ref: "1.1"\n    text: Access is reviewed.\n---\n')
+        self.assertEqual(self._apply(), [])
+        self.assertFalse((self.program / "model/evidence.yml").exists())
+        self.assertFalse((self.program / "model/evidence-state.yml").exists())
+
+    def test_the_migrated_program_passes_check(self):
+        from kilagen.libs import validate_frontmatter as vf
+        from kilagen.libs import validate_semantic_refs as vsr
+
+        self._apply()
+        # Only the standard: the seeded gap and exception predate schema 3 and
+        # are not what this step touches.
+        errors = vf.validate_documents(vf.load_schema("frontmatter.schema.json"))
+        self.assertEqual([e for e in errors if "std-access-control" in e], [])
+        self.assertEqual(vf.validate_vocabularies(), [])
+        self.assertEqual(vf.validate_file_coverage(), [])
+        self.assertEqual(
+            vsr.check_evidence_catalog(self.documents(), keel_lib.load_model()), [])
+

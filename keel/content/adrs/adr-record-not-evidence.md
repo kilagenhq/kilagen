@@ -4,11 +4,11 @@ type: adr   # the framework's own convention, not a program document type
 title: "The repository holds the record; evidence is linked, never committed"
 description: >
   No binaries in program/; each document is the summary and bulky artifacts live in
-  external storage referenced through an evidence field whose shape check validates.
+  external storage, referenced by a link whose shape check validates.
 status: active
 owner: role-maintainer
 decided: 2026-09-18
-related: [adr-the-admission-test, adr-truth-boundaries]
+related: [adr-the-admission-test, adr-truth-boundaries, adr-evidence-catalog]
 ---
 
 # The repository holds the record; evidence is linked, never committed
@@ -25,13 +25,20 @@ There is also an access-control mismatch. Evidence often needs narrower access t
 
 **No binaries in `program/`.** `check` enforces it.
 
-Each document is the record: the conclusions, the scope, the dates, the owner, the decisions taken. Anything voluminous lives in the storage the organization already runs and is referenced by frontmatter:
+Each document is the record: the conclusions, the scope, the dates, the owner, the decisions taken. Anything voluminous lives in the storage the organization already runs and is referenced by frontmatter. The proof of a requirement is declared once in the evidence catalog, with the folder where it is kept, and the requirement points at it by id:
 
 ```yaml
+# program/model/evidence.yml
 evidence:
-  - name: "Forensics bundle"
-    url: "https://evidence.example.com/ir-2026-09/forensics-bundle"
+  - id: access-review
+    name: Quarterly user access review
+    url: https://evidence.example.com/access-review
+
+# program/standards/std-access-control.md, a requirement
+evidence: [access-review]
 ```
+
+A document that summarises something larger, such as an incident and its forensics bundle, points at the original with `source_of_truth:`.
 
 `check` validates the **shape** of the link only. Whether the URL still resolves and who can open it is the storage system's problem, and saying so plainly is more honest than a liveness check that would go stale or need credentials.
 
@@ -39,5 +46,5 @@ evidence:
 
 - Clones stay small and the history stays reviewable.
 - Sensitive material keeps its own access boundary, and a link can be revoked in a way a committed blob cannot.
-- Links rot, and the repository will not tell you. The mitigation is the review cycle: a document with dead evidence links fails its next review, which is a human check that was going to happen anyway.
+- Links rot, and the repository will not tell you. The mitigation is the review cycle: a document with dead links fails its next review, which is a human check that was going to happen anyway.
 - Writing the summary is now mandatory rather than optional — "see the attached report" stops being an available shortcut, which is the point.

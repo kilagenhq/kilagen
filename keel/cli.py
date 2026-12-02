@@ -933,7 +933,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("target", choices=["config", "content", "evidence"], metavar="TARGET",
                    help="config: the files init copied into this repository; "
                         "content: program/ itself, when a release changes the schema; "
-                        "evidence: run the collectors and record where the proof now lives")
+                        "evidence: run the collectors and record when each evidence was last collected")
     p.add_argument("--apply", action="store_true",
                    help="write the changes instead of only listing them")
 

@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kilagen.com/schemas/model-evidence.schema.json",
+  "title": "Kilagen evidence catalog",
+  "description": "program/model/evidence.yml — every piece of evidence the program keeps, declared once: what it is, who produces it and where it is kept. An entry is one thing with one cadence and one owner: if two teams produce it, or it is due at two rhythms, it is two entries. Nothing here changes from one period to the next; what does lives in evidence-state.yml.",
+  "type": "object",
+  "properties": {
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "description": "Lowercase kebab-case, permanent, and never dated: it names the thing, and the period is a folder under it. It is what a requirement points at, and what the place holding the artefacts is named after."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What this evidence is, without a period in it: 'Quarterly user access review', not 'Access review Q3'."
+          },
+          "freshness": {
+            "type": "string",
+            "enum": [
+              "monthly",
+              "quarterly",
+              "semi-annually",
+              "annually",
+              "every-2-years",
+              "every-3-years"
+            ],
+            "description": "How often the artefact has to be renewed. The same closed set as schedule.yml, so there is one vocabulary of periodicity and not two."
+          },
+          "owner": {
+            "type": "string",
+            "pattern": "^role-[a-z0-9][a-z0-9-]*$",
+            "description": "The role that produces this evidence. A role, never a person."
+          },
+          "expects": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What a complete artefact contains, in a sentence or two: what somebody opening it should find."
+          },
+          "collector": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$",
+            "description": "Name of the collector that refreshes this entry: collectors/<name>.py in the instance, or one shipped with the framework. A collector returns a url and a date and never writes the artefact into the repository."
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https?://",
+            "description": "Where this evidence is kept: the one place that holds every period of it, never a single artefact, so the link does not change when the next period is filed. Absent until there is somewhere to point."
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "evidence"
+  ],
+  "additionalProperties": false
+}

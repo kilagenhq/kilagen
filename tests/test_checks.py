@@ -12,6 +12,7 @@ import argparse
 import contextlib
 import io
 import unittest
+from datetime import date
 
 from kilagen import cli
 from kilagen.libs import check_reviews
@@ -150,6 +151,158 @@ class ConfigSchemaTests(ProgramTestCase):
     def test_a_field_nobody_declared_is_refused(self):
         self.edit("config.yml", "schema_version:", "mascot: a keel\nschema_version:")
         self.assertTrue(self._errors())
+
+
+class EvidenceCatalogTests(ProgramTestCase):
+    """The catalog is optional, and checked the moment it exists."""
+
+    def _errors(self):
+        from kilagen.libs import validate_frontmatter as vf
+        return vf.validate_vocabularies()
+
+    def test_a_program_without_a_catalog_passes(self):
+        self.assertFalse((self.program / "model/evidence.yml").exists())
+        self.assertEqual(self._errors(), [])
+
+    def test_a_well_formed_catalog_passes(self):
+        self.write("model/evidence.yml", """\
+            evidence:
+              - id: access-review
+                name: Quarterly user access review
+                freshness: quarterly
+            """)
+        self.assertEqual(self._errors(), [])
+
+    def test_a_malformed_catalog_is_reported_with_its_path(self):
+        self.write("model/evidence.yml", """\
+            evidence:
+              - id: access-review
+                name: Quarterly user access review
+                freshness: weekly
+            """)
+        errors = self._errors()
+        self.assertTrue(any("program/model/evidence.yml" in e and "weekly" in e
+                            for e in errors), errors)
+
+    def test_the_catalog_is_a_file_check_knows_about(self):
+        from kilagen.libs import validate_frontmatter as vf
+        self.write("model/evidence.yml", "evidence: []\n")
+        self.assertFalse(any("evidence.yml" in e for e in vf.validate_file_coverage()))
+
+
+class EvidenceReportTests(ProgramTestCase):
+    """`check evidence` reports by evidence, because that is where it is fixed."""
+
+    TODAY = "2026-12-01"
+
+    CATALOG = """\
+        evidence:
+          - id: access-review
+            name: Quarterly user access review
+            freshness: quarterly
+            owner: role-owner
+          - id: pentest-report
+            name: Annual penetration test
+            freshness: annually
+          - id: old-vpn-logs
+            name: VPN access logs
+            freshness: monthly
+            owner: role-owner
+        """
+
+    STATE = """\
+        evidence:
+          access-review:
+            collected: 2026-06-30
+        """
+
+    def setUp(self):
+        super().setUp()
+        self.write("model/evidence.yml", self.CATALOG)
+        self.write("model/evidence-state.yml", self.STATE)
+        self._point("Access is granted through an approved request.", "[access-review]")
+        self._point("Every user has a unique account.", "[access-review, pentest-report]")
+
+    def _point(self, text: str, ids: str):
+        self.edit("standards/std-access-control.md", f"    text: {text}\n",
+                  f"    text: {text}\n    evidence: {ids}\n")
+
+    def _found(self):
+        from kilagen.libs import check_evidence, keel_lib
+        return check_evidence.collect(self.documents(), keel_lib.load_model(), today=self.TODAY)
+
+    def test_stale_evidence_is_one_line_however_many_requirements_use_it(self):
+        self.assertEqual(self._found()["stale"],
+                         [("access-review", "expired 2026-09-30", "std-access-control#1.1, #1.2")])
+
+    def test_evidence_in_date_is_not_reported(self):
+        self.write("model/evidence-state.yml", self.STATE.replace("2026-06-30", "2026-09-30"))
+        self.assertEqual(self._found()["stale"], [])
+
+    def test_declared_evidence_with_no_date_is_not_collected_yet(self):
+        self.assertEqual(self._found()["undated"],
+                         [("pentest-report", "", "std-access-control#1.2")])
+
+    def test_evidence_no_requirement_uses_is_listed(self):
+        self.assertEqual(self._found()["unused"], [("old-vpn-logs",)])
+
+    def test_unused_evidence_is_not_also_called_undated(self):
+        # Nothing leans on it, so whether it is in date is not a question yet.
+        self.assertNotIn("old-vpn-logs", [row[0] for row in self._found()["undated"]])
+
+    def test_evidence_with_no_owner_is_listed(self):
+        self.assertEqual(self._found()["unowned"], [("pentest-report",)])
+
+    def test_a_requirement_with_evidence_is_not_unproven(self):
+        self.assertEqual(self._found()["unproven"], [])
+
+    def test_an_id_the_catalog_does_not_declare_proves_nothing(self):
+        # `check refs` fails on the id; here it must not make the requirement
+        # look proven.
+        self.edit("standards/std-access-control.md",
+                  "evidence: [access-review, pentest-report]", "evidence: [no-such-thing]")
+        self.assertEqual([row[0] for row in self._found()["unproven"]],
+                         ["std-access-control#1.2"])
+
+    def test_a_date_without_a_renewal_period_can_never_go_stale(self):
+        self.write("model/evidence.yml", self.CATALOG.replace(
+            "            freshness: quarterly\n", ""))
+        self.assertEqual(self._found()["unscheduled"],
+                         [("access-review", "freshness: none", "std-access-control#1.1, #1.2")])
+
+    def test_the_report_says_what_to_fix_and_that_it_only_reports(self):
+        from kilagen.libs import check_evidence
+        found, output = _run(check_evidence.main)
+        self.assertEqual(found, 1)
+        self.assertIn("Evidence:      3 declared", output)
+        self.assertIn("Requirements:  2 (2 with evidence)", output)
+        self.assertIn("Stale (1): past its freshness.", output)
+        self.assertIn("  * access-review    expired ", output)
+        self.assertIn("Not used (1):", output)
+        self.assertIn("This check only reports; add --strict to make it fail.", output)
+        self.assertNotIn("FAILED", output)
+
+    def test_strict_says_it_is_failing(self):
+        from kilagen.libs import check_evidence
+        _, output = _run(check_evidence.main, strict=True)
+        self.assertIn("Failing, because --strict was given.", output)
+
+    def test_a_program_with_nothing_to_fix_says_so(self):
+        from kilagen.libs import check_evidence
+        self.write("model/evidence.yml", """\
+            evidence:
+              - id: access-review
+                name: Quarterly user access review
+                freshness: every-3-years
+                owner: role-owner
+            """)
+        self.write("model/evidence-state.yml",
+                   f"evidence:\n  access-review:\n    collected: {date.today().isoformat()}\n")
+        self.edit("standards/std-access-control.md",
+                  "evidence: [access-review, pentest-report]", "evidence: [access-review]")
+        found, output = _run(check_evidence.main)
+        self.assertEqual(found, 0)
+        self.assertIn("Nothing to fix", output)
 
 
 class RiskScoringTests(ProgramTestCase):

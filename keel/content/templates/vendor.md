@@ -38,5 +38,5 @@ What the vendor holds or processes, and under what terms.
 
 ## Evidence
 
-Their SOC 2 or equivalent goes in `evidence:` as a link, never as a committed
-PDF.
+Their SOC 2 or equivalent goes in `certifications:`, dated and linked, never
+as a committed PDF.
