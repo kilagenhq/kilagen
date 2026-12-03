@@ -51,11 +51,13 @@ export function renderDocBody(container, path, title, opts) {
     if (history) prependSection(node, history);
     const requirements = requirementsSection(fm, opts || {});
     requirements.forEach(function(el) { node.appendChild(el); });
-    objectivesSection(fm).forEach(function(el) { node.appendChild(el); });
+    const objectives = objectivesSection(fm);
+    objectives.forEach(function(el) { node.appendChild(el); });
     card.appendChild(node);
-    /* In a standard the requirements are the document: they start open, like
-       the first section of the text, and a standard with no body opens on them. */
-    const folding = { open: requirements.length ? [requirements[0]] : [] };
+    /* In a standard the requirements are the document, and in a policy the
+       objectives are what it intends: they start open, like the first section
+       of the text, and a document with no body opens on them. */
+    const folding = { open: [requirements[0], objectives[0]].filter(Boolean) };
     if (history) { folding.closed = history[0]; folding.closedTakes = history.slice(1); }
     makeCollapsible(node, card, folding);
   }

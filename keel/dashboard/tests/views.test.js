@@ -916,6 +916,8 @@ describe('Document', () => {
     // first section of the text is the one that opens.
     expect(heads[0].getAttribute('aria-expanded')).toBe('false');
     expect(heads[1].getAttribute('aria-expanded')).toBe('true');
+    // What the policy intends is in view on arrival, as a standard's requirements are.
+    expect(heads.map((h) => h.getAttribute('aria-expanded'))).toEqual(['false', 'true', 'false', 'true']);
     const rows = [...document.querySelectorAll('#main .doc-history tbody tr')];
     expect(rows.map((r) => r.querySelector('.doc-history-version').textContent)).toEqual(['1.1', '1', '']);
     // Approvers by name, the id on hover, and still a link to the role.
@@ -968,6 +970,17 @@ describe('Document', () => {
     expect(impl.querySelector('.doc-obj-counts').textContent).toBe('2 requirements \u00b7 1 with evidence \u00b7 1 open gap');
     impl.querySelector('.doc-obj-std-name').click();
     expect(location.hash).toContain('doc/standards/std-access-control.md');
+    expect(errors).toEqual([]);
+  });
+
+  it('opens the objectives of a policy with no body of its own', async () => {
+    const { navigateDoc } = await import('../modules/views/doc.js');
+    state.bodyCache['policies/pol-info-sec.md'] = '';
+    navigateDoc('policies/pol-info-sec.md');
+    const heads = Object.fromEntries([...document.querySelectorAll('#main .doc-body h2.doc-section-head')]
+      .map((h) => [h.textContent, h.getAttribute('aria-expanded')]));
+    expect(heads).toEqual({ History: 'false', Objectives: 'true' });
+    expect(document.querySelector('#main .doc-obj').closest('[hidden]')).toBeNull();
     expect(errors).toEqual([]);
   });
 
