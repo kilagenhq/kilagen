@@ -926,7 +926,10 @@ describe('Document', () => {
     const origin = rows[2].querySelector('a');
     expect(origin.textContent).toBe('Original document');
     expect(origin.getAttribute('href')).toBe('https://docs.example.com/original-policy');
-    expect(rows[2].querySelector('.doc-history-date').textContent).toBe('2026-12-02');
+    // The origin closes the table without a date of its own: the day of the
+    // migration would sit, out of order, under the versions it predates.
+    expect(rows[2].querySelector('.doc-history-date').textContent).toBe('');
+    expect(rows[2].querySelector('.doc-history-change').textContent).toBe('Original document, migrated on 2026-12-02');
     expect(errors).toEqual([]);
   });
 

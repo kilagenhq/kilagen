@@ -84,7 +84,10 @@ function historyRows(fm) {
   });
   (Array.isArray(fm.migrated_from) ? fm.migrated_from : []).forEach(function(origin) {
     if (!origin || typeof origin !== 'object') return;
-    rows.push({ version: '', date: origin.date, change: '', approvedBy: null, origin: origin });
+    /* No date in the Date column: the day of the migration is later than the
+       versions above it, and the table reads newest first. It goes with the
+       link instead, so the origin closes the table. */
+    rows.push({ version: '', date: '', change: '', approvedBy: null, origin: origin });
   });
   return rows;
 }
@@ -126,6 +129,9 @@ export function historySection(fm) {
         change.appendChild(link);
       } else {
         change.appendChild(mk('span', 'id-link-missing', 'Original document: ' + String(row.origin.url || '')));
+      }
+      if (row.origin.date) {
+        change.appendChild(document.createTextNode(', migrated on ' + String(row.origin.date)));
       }
     } else {
       change.textContent = row.change == null ? '' : String(row.change);
