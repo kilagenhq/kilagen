@@ -35,6 +35,7 @@ This project follows [semantic versioning](https://semver.org).
 
 ### Fixed
 
+- The dashboard no longer asks for a missing `branding.css` on every load: a program without `program/branding.css` gets an empty one from `kilagen build`, so the console and the server log carry no 404.
 - `kilagen update content --apply` names the files that keep it from running, an untracked folder file by file, instead of only saying the tree is dirty. When the migration rewrites no document and only the `schema_version` stamp is left, only `program/config.yml` has to be clean.
 - `kilagen update config --apply` writes every file it can when one cannot be written (a read-only folder, a sandbox): that file is named in one line with the reason, keeps its old record in the manifest so the next run offers it again, and the command exits 1. It used to stop with a traceback at the first such file and write none.
 - `kilagen check evidence` lists a requirement with no evidence on one line, the first line of its text, and in number order; a text with a list broke the report over several lines.

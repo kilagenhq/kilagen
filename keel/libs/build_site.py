@@ -197,12 +197,18 @@ def build_site(registry: dict) -> None:
 
     # program/branding.css, if the instance wrote one: copied next to app.css
     # and loaded after it, so redefining a public token is one line and no
-    # fork. index.html links it unconditionally; a missing file is a 404 the
-    # browser ignores, and one request beats generating two index pages.
+    # fork. index.html links it unconditionally, so a program without one gets
+    # an empty stylesheet in its place: a 404 on every load was noise in the
+    # console and the server log, and one file beats two index pages.
     branding = keel_lib.PROGRAM / "branding.css"
     if branding.is_file():
         shutil.copy2(branding, site / "dashboard" / "branding.css")
         print("  program/branding.css  (instance palette)")
+    else:
+        (site / "dashboard" / "branding.css").write_text(
+            "/* No program/branding.css: the palette in app.css applies unchanged. */\n",
+            encoding="utf-8",
+        )
 
     # Raw .md files, so the dashboard can fetch a document body on demand.
     shutil.copytree(keel_lib.PROGRAM, site / "program")
