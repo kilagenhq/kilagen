@@ -707,6 +707,17 @@ def is_heading(req) -> bool:
     return isinstance(req, dict) and bool(req.get("title")) and not req.get("text")
 
 
+def requirement_order(key: str) -> tuple:
+    """Sort key for a requirement key, ``std-x#3.1.10``: by standard, then by number.
+
+    A ref is a number per level, so 3.1.2 comes before 3.1.10; sorted as
+    text, it would come after.
+    """
+    std, _, ref = str(key).partition("#")
+    parts = tuple(int(p) if p.isdigit() else 0 for p in ref.split(".")) if ref else ()
+    return (std, parts, ref)
+
+
 def has_title(req) -> bool:
     """Whether an entry carries a title: a heading, or a requirement whose clause has one.
 

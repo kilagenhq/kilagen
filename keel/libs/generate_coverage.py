@@ -22,6 +22,7 @@ from .keel_lib import (
     is_live_exception,
     is_open_gap,
     requirement_index,
+    requirement_order,
     scan_framework_mappings,
 )
 
@@ -92,8 +93,8 @@ def build_coverage(config: dict, documents: list[dict], vocab: dict[str, list[st
         below = sections.get(fw_id, {})
         entries: dict[str, dict] = {}
         for ref in sorted(set(clauses)):
-            parts = {s: sorted(set(mapped.get(s, []))) for s in below.get(ref, [])}
-            requirements = sorted(set(mapped.get(ref, [])).union(*parts.values()))
+            parts = {s: sorted(set(mapped.get(s, [])), key=requirement_order) for s in below.get(ref, [])}
+            requirements = sorted(set(mapped.get(ref, [])).union(*parts.values()), key=requirement_order)
             if not requirements:
                 entries[ref] = {"coverage": "unmapped", "posture": "not-assessed",
                                 "requirements": [], "gaps": [], "exceptions": []}

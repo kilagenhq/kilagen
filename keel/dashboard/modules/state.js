@@ -65,6 +65,26 @@ export function isHeading(req) {
   return !!req && typeof req === 'object' && !!req.title && !req.text;
 }
 
+/* Requirement keys (`std-x#3.1.10`) or bare refs (`3.1.10`) in reading order:
+   by standard, then number by number, so 3.1.2 comes before 3.1.10. The same
+   rule as keel_lib.requirement_order. */
+export function compareRefs(a, b) {
+  const pa = String(a).split('#');
+  const pb = String(b).split('#');
+  const sa = pa.length > 1 ? pa[0] : '';
+  const sb = pb.length > 1 ? pb[0] : '';
+  if (sa !== sb) return sa < sb ? -1 : 1;
+  const na = pa[pa.length - 1].split('.');
+  const nb = pb[pb.length - 1].split('.');
+  for (let i = 0; i < Math.max(na.length, nb.length); i++) {
+    if (i >= na.length) return -1;
+    if (i >= nb.length) return 1;
+    const d = (parseInt(na[i], 10) || 0) - (parseInt(nb[i], 10) || 0);
+    if (d) return d;
+  }
+  return 0;
+}
+
 /* A scope from program/model/scopes.yml, by id; a stand-in carrying only the
    id when the vocabulary does not declare it (check refs fails on that). */
 export function scopeById(id) {

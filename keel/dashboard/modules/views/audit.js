@@ -1,5 +1,5 @@
 import { mk, mkEmpty, formatRoles } from '../dom.js';
-import { state, docById, isOpenGap, isLiveException, isHeading } from '../state.js';
+import { state, docById, isOpenGap, isLiveException, isHeading, compareRefs } from '../state.js';
 import { go, setActiveView, setBread, mainEl, hideRightPanel } from '../nav.js';
 import { fwLabel, BINDING_NOTE, today } from '../constants.js';
 import { evidenceOf, provenTally } from '../evidence.js';
@@ -219,7 +219,7 @@ export function renderAudit(fw) {
         item.appendChild(mk('span', 'audit-section-ref', part));
         if (names[part] && names[part].name) item.appendChild(mk('span', 'audit-section-name', names[part].name));
         item.appendChild(mk('span', 'audit-section-by', sec.coverage === 'mapped'
-          ? (sec.requirements || []).join(', ') : 'nothing maps to this section'));
+          ? (sec.requirements || []).slice().sort(compareRefs).join(', ') : 'nothing maps to this section'));
         list.appendChild(item);
       });
       section.appendChild(list);
@@ -230,7 +230,7 @@ export function renderAudit(fw) {
       section.appendChild(mk('div', 'audit-unmapped',
         'No requirement in this program maps to this clause.'));
     } else {
-      requirements.forEach(function(ref_) { requirementBlock(section, ref_); });
+      requirements.slice().sort(compareRefs).forEach(function(ref_) { requirementBlock(section, ref_); });
     }
 
     (entry.gaps || []).filter(function(id) {

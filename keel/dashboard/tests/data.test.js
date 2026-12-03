@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { connectionsOf } from '../modules/connections.js';
-import { state, isOpenGap, isLiveException, docsOfType, docsWithFacet } from '../modules/state.js';
+import { state, isOpenGap, isLiveException, docsOfType, docsWithFacet, compareRefs } from '../modules/state.js';
 
 function seed(fmCache) {
   state.fmCache = fmCache;
@@ -129,5 +129,13 @@ describe('facet lookups', () => {
 
   it('returns nothing for a value no document declares', () => {
     expect(docsWithFacet('domains', 'quantum')).toEqual([]);
+  });
+});
+
+describe('refs in reading order', () => {
+  it('sorts by standard, then number by number, so 3.1.2 comes before 3.1.10', () => {
+    const keys = ['std-b#1', 'std-a#3.1.10', 'std-a#3.1.2', 'std-a#3.1', 'std-a#3.1.11'];
+    expect(keys.slice().sort(compareRefs)).toEqual(['std-a#3.1', 'std-a#3.1.2', 'std-a#3.1.10', 'std-a#3.1.11', 'std-b#1']);
+    expect(['10.4', '10.10', '9'].sort(compareRefs)).toEqual(['9', '10.4', '10.10']);
   });
 });

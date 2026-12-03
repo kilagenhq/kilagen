@@ -52,6 +52,7 @@ from .keel_lib import (
     objective_index,
     periods_in_id,
     requirement_index,
+    requirement_order,
     reset_warnings,
     scan_documents,
     type_of_id,
@@ -382,7 +383,8 @@ def check_requirements(documents: list[dict]) -> list[str]:
             continue
         if ref not in index:
             std_id = match.group(1)
-            known = sorted(k.split("#", 1)[1] for k in index if k.startswith(std_id + "#"))
+            known = [k.split("#", 1)[1] for k in sorted(
+                (k for k in index if k.startswith(std_id + "#")), key=requirement_order)]
             detail = f"{std_id} has {', '.join(known)}" if known else f"{std_id} has no requirements, or does not exist"
             errors.append(f"  {doc['path']}: requirement: '{ref}' resolves to nothing — {detail}")
     return errors

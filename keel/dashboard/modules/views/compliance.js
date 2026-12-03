@@ -1,5 +1,5 @@
 import { mkClickable, mk, mkEmpty, mkIcon, th } from '../dom.js';
-import { state, docById, coverageOf, scopeById } from '../state.js';
+import { state, docById, coverageOf, scopeById, compareRefs } from '../state.js';
 import { go, setActiveView, setBread, setParams, splitHash, getHash, mainEl, rightEl, showRightPanel, hideRightPanel } from '../nav.js';
 import { frameworkWheel, frameworkBars, wheelCaption, barsCaption } from '../wheel.js';
 import { chip, docChip } from '../doclink.js';
@@ -137,7 +137,7 @@ function requirementCell(keys) {
     }
     row.appendChild(name);
     const list = mk('span', 'req-map-clauses');
-    byStandard[id].forEach(function(key) {
+    byStandard[id].sort(compareRefs).forEach(function(key) {
       const entry = state.requirements[key];
       const el = mk('span', 'req-clause', String(key).split('#')[1] || key);
       if (entry && entry.text) el.title = entry.text;
