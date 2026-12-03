@@ -82,6 +82,18 @@ Define the minimum controls for access to production systems.
 """
 
 
+def setUpModule():
+    # In a pull request on GitHub the runner sets GITHUB_BASE_REF, and a bare
+    # `kilagen check` then runs `check history` against origin/<base>. The
+    # throwaway instances here are clones of nothing, so that check would fail
+    # on the runner and pass on a laptop. These tests are about a fresh
+    # program, not about a pull request; test_document_history covers that.
+    patcher = mock.patch.dict(os.environ)
+    patcher.start()
+    unittest.addModuleCleanup(patcher.stop)
+    os.environ.pop("GITHUB_BASE_REF", None)
+
+
 def _quiet(fn, *args, **kwargs):
     with contextlib.redirect_stdout(io.StringIO()) as out:
         with contextlib.redirect_stderr(io.StringIO()) as err:
