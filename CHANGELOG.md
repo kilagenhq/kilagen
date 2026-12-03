@@ -34,6 +34,7 @@ This project follows [semantic versioning](https://semver.org).
 
 ### Fixed
 
+- `kilagen update config --apply` writes every file it can when one cannot be written (a read-only folder, a sandbox): that file is named in one line with the reason, keeps its old record in the manifest so the next run offers it again, and the command exits 1. It used to stop with a traceback at the first such file and write none.
 - `kilagen check evidence` lists a requirement with no evidence on one line, the first line of its text, and in number order; a text with a list broke the report over several lines.
 - Requirement refs are listed by number, not as text, wherever a list of them is drawn: a clause's requirements in `registry.json`, Compliance and the audit pack, and the refs `check refs` names when a reference resolves to nothing. 3.1.2 now comes before 3.1.10.
 - The frontmatter ends at a `---` line of its own. It ended at the first `---` anywhere, so a markdown table in a requirement's text (`|---|`) cut it there and the document failed to validate, in `kilagen check` and in the dashboard.

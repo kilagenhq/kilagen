@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import os
 import re
 import shutil
 import subprocess
@@ -110,8 +111,13 @@ def _tree_plan(src: Path, prefix: Path | None = None) -> dict[Path, Path]:
     return plan
 
 
-def _write_plan(plan: dict[Path, Path], dest: Path) -> list[Path]:
+def _write_plan(plan: dict[Path, Path], dest: Path,
+                failed: list[tuple[Path, str]] | None = None) -> list[Path]:
     """Apply a plan, returning the destination-relative paths written.
+
+    With ``failed``, a file that cannot be written (a read-only folder, a
+    sandbox) is recorded there with the reason and the others are still
+    written; without it, the first failure stops the run.
 
     Every target is resolved and confirmed to be inside ``dest`` before
     anything is written. Today the only relative path that is not derived
@@ -121,15 +127,47 @@ def _write_plan(plan: dict[Path, Path], dest: Path) -> list[Path]:
     escapes because it cannot".
     """
     root = dest.resolve()
-    for rel, source in sorted(plan.items()):
+    for rel in sorted(plan):
         target = (dest / rel).resolve()
         if not target.is_relative_to(root):
             raise CommandError(
                 f"refusing to write outside {dest}: seed entry '{rel}' resolves to {target}"
             )
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source, target)
-    return sorted(plan)
+    written: list[Path] = []
+    for rel, source in sorted(plan.items()):
+        target = (dest / rel).resolve()
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            _copy_whole(source, target)
+        except OSError as exc:
+            if failed is None:
+                raise
+            failed.append((rel, exc.strerror or str(exc)))
+            continue
+        written.append(rel)
+    return written
+
+
+def _copy_whole(source: Path, target: Path) -> None:
+    """Copy a file so that the target is either the old one or the whole new one.
+
+    The content goes to a temporary file beside the target and replaces it in
+    one step. A copy that fails half way (a full disk) leaves the old file,
+    never a truncated one that the manifest would then call edited. Copying
+    the timestamps and mode is best effort: refused on a file the user can
+    write but does not own, it is no reason to report the content unwritten.
+    """
+    temp = target.with_name(f".{target.name}.kilagen-tmp")
+    try:
+        shutil.copyfile(source, temp)
+        try:
+            shutil.copystat(source, temp)
+        except OSError:
+            pass
+        os.replace(temp, target)
+    finally:
+        if temp.exists():
+            temp.unlink()
 
 
 def _seed_plan(deployment: str, agent: str) -> dict[Path, Path]:
@@ -693,7 +731,8 @@ def cmd_upgrade(args: argparse.Namespace) -> int:
         print("\nNothing written. Re-run with --apply to update the files listed above.")
         return 0
 
-    written = _write_plan({**updatable, **{rel: plan[rel] for rel in added}}, target)
+    failed: list[tuple[Path, str]] = []
+    written = _write_plan({**updatable, **{rel: plan[rel] for rel in added}}, target, failed)
     # Files this run did not write keep the hash recorded when they were last
     # written by the framework, so an edited file stays recognisably edited —
     # and a file the user deleted keeps its entry too. That record is the only
@@ -702,8 +741,15 @@ def cmd_upgrade(args: argparse.Namespace) -> int:
     entries = {Path(name): entry for name, entry in recorded.items()}
     entries.update({rel: {"version": __version__, "sha256": _sha256(target / rel)}
                     for rel in written})
+    # A file that could not be written keeps its old entry, or none if it is
+    # new: recording it would mark a stale copy as current.
     _write_manifest(target, deployment, agent, entries)
     print(f"\nUpdated {len(written)} file(s). Review with: git diff")
+    if failed:
+        print(f"\n{len(failed)} file(s) could not be written — the others were:")
+        for rel, reason in failed:
+            print(f"  {rel}: {reason}")
+        return 1
     return 0
 
 
