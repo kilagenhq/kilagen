@@ -134,7 +134,11 @@ function renderRequirements(container, fm) {
   rows.forEach(function(row) { byKey[row.key] = row; });
   requirementsOf(fm).forEach(function(entry) {
     if (isHeading(entry)) {
-      container.appendChild(mkReqHeading(entry));
+      /* Addressable like a record, so an objective implemented through it
+         can open the standard here. */
+      const heading = mkReqHeading(entry);
+      heading.id = recordId(entry.ref);
+      container.appendChild(heading);
       return;
     }
     const row = byKey[String(fm.id || '') + '#' + String(entry.ref || '')];
@@ -179,8 +183,9 @@ function renderRequirements(container, fm) {
   });
 }
 
-/* Where a requirement's record is on the page, so a number in Content can
-   land on it. Only one standard is ever on screen, so the ref is enough. */
+/* Where a requirement's record, or a heading, is on the page, so a number in
+   Content or an objective in a policy can land on it. Only one standard is
+   ever on screen, and its refs are unique, so the ref is enough. */
 function recordId(ref) { return 'req-' + String(ref == null ? '' : ref).replace(/[^A-Za-z0-9_-]/g, '_'); }
 
 /* A gap or an exception beside the requirement it contests, coloured by which
@@ -487,7 +492,7 @@ export function renderStandardTabs(container, fm, path) {
   select(current, current === 'requirements' ? params.req : null);
 }
 
-/* Bring one record into view and mark it, the way a link to a heading does. */
+/* Bring one record, or a heading, into view and mark it. */
 function focusRecord(panel, ref) {
   const record = panel.querySelector('#' + recordId(ref));
   if (!record) return;

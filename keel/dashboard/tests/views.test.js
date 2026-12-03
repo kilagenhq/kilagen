@@ -969,7 +969,19 @@ describe('Document', () => {
     // Two requirements under heading 1; 1.2 has evidence and an open gap.
     expect(impl.querySelector('.doc-obj-counts').textContent).toBe('2 requirements \u00b7 1 with evidence \u00b7 1 open gap');
     impl.querySelector('.doc-obj-std-name').click();
-    expect(location.hash).toContain('doc/standards/std-access-control.md');
+    // Implemented through heading 1: the standard opens on that heading.
+    expect(decodeURIComponent(location.hash)).toBe('#doc/standards/std-access-control.md?tab=requirements&req=1');
+    expect(errors).toEqual([]);
+  });
+
+  it('opens the standard on the heading an objective is implemented through', async () => {
+    const { navigateDoc } = await import('../modules/views/doc.js');
+    location.hash = 'doc/standards/std-access-control.md?tab=requirements&req=1';
+    navigateDoc('standards/std-access-control.md');
+    const focused = document.querySelectorAll('#main .req-record-focus');
+    expect(focused.length).toBe(1);
+    expect(focused[0].classList.contains('req-heading')).toBe(true);
+    expect(focused[0].id).toBe('req-1');
     expect(errors).toEqual([]);
   });
 

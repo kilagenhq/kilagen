@@ -284,7 +284,11 @@ function implementerRow(impl) {
   if (std) {
     name.classList.add('clickable');
     name.title = impl.standard + (impl.heading ? '#' + impl.heading : '');
-    mkClickable(name, function(e) { go('doc/' + std.path, e); });
+    /* Through a heading, the standard opens on it, the way a requirement's
+       number opens on its record; otherwise at the top. */
+    const route = 'doc/' + std.path
+      + (impl.heading ? '?tab=requirements&req=' + encodeURIComponent(String(impl.heading)) : '');
+    mkClickable(name, function(e) { go(route, e); });
   } else {
     name.classList.add('id-link-missing');
   }
