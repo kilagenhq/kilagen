@@ -139,6 +139,9 @@ function renderRequirements(container, fm) {
     }
     const row = byKey[String(fm.id || '') + '#' + String(entry.ref || '')];
     if (!row) return;
+    /* A requirement with a title opens a group like a heading does, and is
+       itself the first record in it. */
+    if (entry.title) container.appendChild(mkReqHeading(entry));
     const req = row.req;
     const live = state.requirements[row.key] || { gaps: [], exceptions: [] };
     const record = mkRecord();
@@ -229,6 +232,7 @@ function renderMappings(container, fm) {
     }
     const first = mk('td', 'mapping-req');
     first.appendChild(mk('code', 'req-ref', String(req.ref || '')));
+    if (req.title) first.appendChild(mk('span', 'req-heading-title mapping-req-title', String(req.title)));
     const text = mk('span', 'mapping-req-text', firstLine(req.text));
     text.title = String(req.text || '').trim();
     first.appendChild(text);

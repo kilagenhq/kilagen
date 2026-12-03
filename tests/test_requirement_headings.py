@@ -3,7 +3,8 @@
 An entry with a `title` and no `text` groups the requirements numbered under
 it, the way the originals do (2.4 Audit Log Review over 2.4.1 to 2.4.3). It is
 not a requirement: nothing maps to it, proves it or is filed against it, and
-no count includes it.
+no count includes it. With a `text` too, it is a requirement whose clause has a
+title, and it still holds what is numbered under it.
 """
 
 from __future__ import annotations
@@ -48,13 +49,38 @@ class HeadingTests(ProgramTestCase):
         self.edit("standards/std-access-control.md", "    title: Accounts\n",
                   "    title: Accounts\n    frameworks:\n      pci_dss: [\"7\"]\n")
         errors = self.schema_errors()
-        self.assertTrue(any("'frameworks' is not allowed on a heading" in e for e in errors), errors)
+        self.assertTrue(any("'frameworks' is not allowed on a heading" in e and "give it a text" in e
+                            for e in errors), errors)
 
-    def test_a_heading_with_text_is_refused(self):
+    def test_a_title_with_text_is_a_requirement_with_a_title(self):
+        # 3.2 Visitors: a paragraph of its own, then 3.2.1 and on.
         self.edit("standards/std-access-control.md", "    title: Accounts\n",
-                  "    title: Accounts\n    text: Accounts are managed.\n")
+                  "    title: Accounts\n    text: Accounts are managed centrally.\n"
+                  "    frameworks:\n      pci_dss: [\"7\"]\n")
+        self.assertEqual(self.schema_errors(), [])
+        index = keel_lib.requirement_index(self.documents())
+        self.assertEqual(index["std-access-control#1"]["title"], "Accounts")
+        self.assertIn("std-access-control#1", build_requirement_state(self.documents()))
+        self.assertNotIn("title", index["std-access-control#1.1"])
+
+    def test_a_requirement_with_a_title_holds_the_scope_of_what_is_under_it(self):
+        self.write("model/scopes.yml", "scopes:\n  - id: cde\n    name: CDE\n    description: Card data.\n")
+        self.edit("standards/std-access-control.md", "    title: Accounts\n",
+                  "    title: Accounts\n    text: Accounts are managed centrally.\n    scope: cde\n")
+        doc = next(d for d in self.documents() if d["id"] == "std-access-control")
+        self.assertEqual(keel_lib.scopes_of(doc), {"1": "cde", "1.1": "cde", "1.2": "cde"})
+        self.edit("standards/std-access-control.md",
+                  "    text: Access is granted through an approved request.",
+                  "    text: Access is granted through an approved request.\n    scope: corp")
+        errors = vsr.check_scopes(self.documents(), keel_lib.load_model())
+        self.assertTrue(any("contradicts its heading 1" in e for e in errors), errors)
+
+    def test_a_requirement_with_a_title_does_not_implement_and_says_why(self):
+        self.edit("standards/std-access-control.md", "    title: Accounts\n",
+                  "    title: Accounts\n    text: Accounts are managed centrally.\n"
+                  "    implements: pol-info-sec#1\n")
         errors = self.schema_errors()
-        self.assertTrue(any("'text' is not allowed on a heading" in e for e in errors), errors)
+        self.assertTrue(any("'implements' is not allowed on a requirement" in e for e in errors), errors)
 
     def test_an_entry_with_neither_text_nor_title_is_refused_and_says_what_it_needs(self):
         self.edit("standards/std-access-control.md", "    title: Accounts\n", "")

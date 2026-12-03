@@ -96,7 +96,7 @@ function requirementBlock(container, ref) {
   }
   record.appendChild(source);
   const scope = mkScopeTag(entry.scope);
-  record.appendChild(mkRecordHead(String(entry.ref || ref), ref, entry.text, scope ? [scope] : null));
+  record.appendChild(mkRecordHead(String(entry.ref || ref), ref, entry.text, scope ? [scope] : null, entry.title));
 
   /* What an auditor asks in two moves: how do you show it, then show me. */
   const how = requirement && requirement.how_demonstrated;

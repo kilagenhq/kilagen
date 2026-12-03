@@ -707,6 +707,15 @@ def is_heading(req) -> bool:
     return isinstance(req, dict) and bool(req.get("title")) and not req.get("text")
 
 
+def has_title(req) -> bool:
+    """Whether an entry carries a title: a heading, or a requirement whose clause has one.
+
+    Either way the entries numbered under it are its own (3.2.1 under
+    ``3.2 Visitors``): they inherit its scope and are drawn inside it.
+    """
+    return isinstance(req, dict) and bool(req.get("title"))
+
+
 def requirements_of(doc: dict) -> list[dict]:
     """A standard's requirements proper, headings left out, in document order."""
     return [req for req in doc.get("requirements") or []
@@ -714,12 +723,13 @@ def requirements_of(doc: dict) -> list[dict]:
 
 
 def heading_above(entries: list[dict], ref: str, has=None) -> dict | None:
-    """The nearest heading whose number contains ``ref`` (2.5 over 2.5.3).
+    """The nearest titled entry whose number contains ``ref`` (2.5 over 2.5.3).
 
-    ``has`` narrows it to a heading carrying that field. Numbering, not
-    position, says what a heading covers: it is what the reader goes by.
+    A heading, or a requirement with a title: both hold what is numbered
+    under them. ``has`` narrows it to one carrying that field. Numbering, not
+    position, says what a title covers: it is what the reader goes by.
     """
-    headings = {str(e.get("ref")): e for e in entries if is_heading(e)}
+    headings = {str(e.get("ref")): e for e in entries if has_title(e)}
     parts = str(ref).split(".")
     for depth in range(len(parts) - 1, 0, -1):
         heading = headings.get(".".join(parts[:depth]))
@@ -818,6 +828,8 @@ def requirement_index(documents: list[dict]) -> dict[str, dict]:
             key = f"{std_id}#{req['ref']}"
             index[key] = {"standard": std_id, "ref": str(req["ref"]),
                           "text": req.get("text", ""), "frameworks": req.get("frameworks") or {}}
+            if req.get("title"):
+                index[key]["title"] = str(req["title"])
             # Resolved here, once: a requirement under a scoped heading carries
             # the heading's scope, so no reader has to walk the numbering.
             if str(req["ref"]) in scopes:

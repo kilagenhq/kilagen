@@ -99,8 +99,9 @@ def _branch_errors(error, fm: dict) -> list:
     return []
 
 
-# What a heading among a standard's requirements may not carry.
-_NOT_ON_A_HEADING = ("text", "frameworks", "evidence", "how_demonstrated")
+# What a heading among a standard's requirements may not carry. A `text`
+# is not among them: with one, the entry is a requirement that has a title.
+_NOT_ON_A_HEADING = ("frameworks", "evidence", "how_demonstrated")
 
 
 def _at(data, path):
@@ -118,19 +119,25 @@ def _message(error, fm: dict | None = None) -> str:
 
     A field a schema forbids outright (``false``) reports as "False schema does
     not allow 'B'": the value, not the field, and not why. The only such rule
-    today is what a heading among a standard's requirements may not carry, so
-    the entry itself says which of those fields it has.
+    today is what an entry of a standard's requirements may not carry, so the
+    entry itself says which rule it broke: a heading (a title and no text)
+    carries no mapping or proof, and a requirement carries no ``implements``.
     """
     if error.schema is False:
-        if "then" in [str(p) for p in error.schema_path] and "requirements" in [str(p) for p in error.path]:
-            entry = _at(fm, list(error.path)) if fm is not None else None
-            names = [k for k in _NOT_ON_A_HEADING if isinstance(entry, dict) and k in entry] or ["this field"]
-            return (", ".join(f"'{n}'" for n in names) + " is not allowed on a heading — an entry "
-                    "with a title and no text groups the requirements under it, and carries no "
-                    "text, frameworks, evidence or how_demonstrated")
-        if "else" in [str(p) for p in error.schema_path] and "requirements" in [str(p) for p in error.path]:
-            return ("'implements' is not allowed on a requirement — a standard implements a "
-                    "policy objective as a whole, or through one of its headings")
+        path = list(error.path)
+        if "requirements" in [str(p) for p in path] and fm is not None:
+            index = max(i for i, p in enumerate(path) if isinstance(p, int)) if any(
+                isinstance(p, int) for p in path) else None
+            entry = _at(fm, path[:index + 1]) if index is not None else None
+            if isinstance(entry, dict) and entry.get("title") and "text" not in entry:
+                names = [k for k in _NOT_ON_A_HEADING if k in entry] or ["this field"]
+                return (", ".join(f"'{n}'" for n in names) + " is not allowed on a heading — an "
+                        "entry with a title and no text groups the requirements under it, and "
+                        "carries no frameworks, evidence or how_demonstrated; give it a text to "
+                        "make it a requirement with a title")
+            if isinstance(entry, dict) and "implements" in entry:
+                return ("'implements' is not allowed on a requirement — a standard implements a "
+                        "policy objective as a whole, or through one of its headings")
         return "this field is not allowed here"
     if (error.validator == "required" and "'text'" in error.message
             and "requirements" in [str(p) for p in error.path]):

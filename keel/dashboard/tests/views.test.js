@@ -1295,6 +1295,50 @@ describe('A standard, four ways', () => {
     expect(errors).toEqual([]);
   });
 
+  it('draws a requirement with a title as a heading with its text under it, everywhere it is read', async () => {
+    const { state } = await import('../modules/state.js');
+    state.bodyCache['standards/std-access-control.md'] = 'Text.';
+    const fm = state.fmCache['standards/std-access-control.md'];
+    const entry = fm.requirements.find((r) => r.ref === '1.2');
+    const live = state.requirements['std-access-control#1.2'];
+    entry.title = 'Unique accounts'; live.title = 'Unique accounts';
+    try {
+      await openStandard();
+      const body = document.querySelector('#main .doc-body');
+      const titled = body.querySelector('h3.doc-req-titled');
+      expect(titled.textContent).toContain('1.2 Unique accounts');
+      // Its number is on the heading, and it still opens the record.
+      expect(titled.querySelector('.doc-req-ref.clickable').textContent).toBe('1.2');
+      expect(titled.nextElementSibling.textContent).toContain('Every user has a unique account');
+      const refs = [...body.querySelectorAll('.doc-req > .doc-req-ref')].map((r) => r.textContent);
+      expect(refs).toEqual(['', '1.3']);
+      // What 1.2 holds goes by number: 1.3 follows it but is not under it,
+      // so it is not folded inside 1.2; it is still under heading 1.
+      const fold = titled.nextElementSibling;
+      const row13 = [...body.querySelectorAll('.doc-req')].find((r) => r.textContent.includes('Administrative access'));
+      expect(fold.contains(row13)).toBe(false);
+      const heading1 = [...body.querySelectorAll('h3.doc-req-heading')].find((h) => h.textContent.includes('Accounts'));
+      expect(heading1.nextElementSibling.contains(row13)).toBe(true);
+      // Opening the record from its number does not fold the heading it sits on.
+      titled.querySelector('.doc-req-ref.clickable').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      expect(titled.getAttribute('aria-expanded')).toBe('true');
+
+      await openStandard('requirements');
+      const head = [...document.querySelectorAll('#main .req-heading')].find((h) => h.textContent.includes('Unique accounts'));
+      expect(head.nextElementSibling.id).toBe('req-1_2');
+
+      await openStandard('mappings');
+      expect(document.querySelector('#main .mapping-req-title').textContent).toBe('Unique accounts');
+
+      const { renderAudit } = await import('../modules/views/audit.js');
+      renderAudit('pci_dss');
+      expect(document.querySelector('#main .audit-req .req-title').textContent).toBe('Unique accounts');
+      expect(errors).toEqual([]);
+    } finally {
+      delete entry.title; delete live.title;
+    }
+  });
+
   it('folds a ### inside its ##, not beside it', async () => {
     const { state } = await import('../modules/state.js');
     state.bodyCache['standards/std-access-control.md'] = '## Purpose\n\nWhy.\n\n### Detail\n\nMore.';

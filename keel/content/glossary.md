@@ -56,7 +56,9 @@ addressable as `<policy-id>#<ref>`. A standard implements it with
 
 **Heading.** An entry of a standard's `requirements` with a `title` and no
 `text`: the title over the requirements numbered under it. Not a requirement:
-nothing maps to it, proves it or is filed against it.
+nothing maps to it, proves it or is filed against it. An entry with a `title`
+and a `text` is a requirement whose clause has a title: drawn like a heading,
+with its text under it, and counted, mapped and proven like any requirement.
 
 **Scope (of a requirement).** Where a requirement applies when it does not
 apply everywhere, as an id from `program/model/scopes.yml` (`cde`). On a

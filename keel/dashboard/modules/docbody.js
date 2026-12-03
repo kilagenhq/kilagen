@@ -163,7 +163,25 @@ export function requirementsSection(fm, opts) {
   const entries = fm.requirements.filter(function(req) { return req && typeof req === 'object'; });
   if (!entries.length) return [];
   const out = [mk('h2', 'doc-reqs-head', 'Requirements')];
+  /* What a title holds goes by number, as in keel_lib.heading_above: a
+     titled entry (heading or requirement) and everything numbered under it
+     share one group, so its fold ends with its last descendant rather than
+     at the next title, and 5.7 after 5.6.2 is not folded inside 5.6. */
+  const open = [];
+  function place(el) {
+    if (open.length) open[open.length - 1].el.appendChild(el);
+    else out.push(el);
+  }
+  function enter(req) {
+    const ref = String(req.ref || '');
+    while (open.length && ref.indexOf(open[open.length - 1].ref + '.') !== 0) open.pop();
+    if (!req.title) return;
+    const group = mk('div', 'doc-req-group');
+    place(group);
+    open.push({ ref: ref, el: group });
+  }
   entries.forEach(function(req) {
+    enter(req);
     if (isHeading(req)) {
       const h = mk('h3', 'doc-req-heading');
       h.appendChild(mk('span', 'doc-req-ref', String(req.ref || '')));
@@ -172,7 +190,7 @@ export function requirementsSection(fm, opts) {
       if (headingScope) h.appendChild(headingScope);
       const headingImpl = mkImplementsTag(req.implements);
       if (headingImpl) h.appendChild(headingImpl);
-      out.push(h);
+      place(h);
       return;
     }
     const row = mk('div', 'doc-req');
@@ -180,16 +198,29 @@ export function requirementsSection(fm, opts) {
     if (opts && opts.onRef) {
       ref.classList.add('clickable');
       ref.title = 'Open ' + String(fm.id || '') + '#' + String(req.ref || '') + ' in Requirements';
-      mkClickable(ref, function(e) { opts.onRef(String(req.ref || ''), e); });
+      /* Not to the heading it may sit in: that heading folds on a click. */
+      mkClickable(ref, function(e) { e.stopPropagation(); opts.onRef(String(req.ref || ''), e); });
     }
-    row.appendChild(ref);
-    const text = renderReqText(req.text, 'doc-req-text', fm.id);
     /* Resolved by the build: a requirement under a scoped heading carries it. */
     const live = state.requirements[String(fm.id || '') + '#' + String(req.ref || '')];
     const scope = mkScopeTag(live && live.scope);
-    if (scope) text.appendChild(scope);
+    const text = renderReqText(req.text, 'doc-req-text', fm.id);
+    if (req.title) {
+      /* A requirement whose clause has a title: drawn as a heading, the
+         number on it, and its own text under it like the entries that
+         follow. Its scope goes on the heading, which is what covers them. */
+      const h = mk('h3', 'doc-req-heading doc-req-titled');
+      h.appendChild(ref);
+      h.appendChild(document.createTextNode(' ' + String(req.title)));
+      if (scope) h.appendChild(scope);
+      place(h);
+      row.appendChild(mk('span', 'doc-req-ref'));
+    } else {
+      row.appendChild(ref);
+      if (scope) text.appendChild(scope);
+    }
     row.appendChild(text);
-    out.push(row);
+    place(row);
   });
   return out;
 }

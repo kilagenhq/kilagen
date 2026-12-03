@@ -291,8 +291,10 @@ export function makeCollapsible(body, container, opts) {
       section.appendChild(node);
       node = next;
     }
-    const nested = !!(heading.parentNode && heading.parentNode.classList
-      && heading.parentNode.classList.contains('doc-section-body'));
+    /* Inside a section already, directly or through a group (a standard's
+       requirement under its title). */
+    const nested = !!(heading.parentNode && heading.parentNode.closest
+      && heading.parentNode.closest('.doc-section-body'));
     heading.after(section);
     heading.classList.add('doc-section-head');
     if (nested) heading.classList.add('doc-section-head-nested');

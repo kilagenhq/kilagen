@@ -51,6 +51,20 @@ against it, and no count includes it.
     text: Audit logs are processed automatically by the log analysis platform.
 ```
 
+A clause that has a title and a text of its own (a lead-in paragraph, then the
+clauses under it) is an entry with both. It is a requirement, mapped and
+proven like any other, and it is drawn as a heading with its text under it. The
+entries numbered under it are drawn inside it and take its scope, as under a
+heading. Only a heading carries `implements`.
+
+```yaml
+  - ref: "3.2"
+    title: Visitors
+    text: A visitor to an office is registered at reception before entering.
+  - ref: "3.2.1"
+    text: A visitor is escorted at all times beyond reception.
+```
+
 A requirement that applies only somewhere — the cardholder data environment,
 production — says so with `scope`, an id from `program/model/scopes.yml`. On a
 heading, the scope covers every entry numbered under it, which may not declare

@@ -19,5 +19,6 @@ allowed-tools: Bash(kilagen:*), Read, Write, Edit, Glob, Grep
 - **Never invent a fact.** An unknown date, owner, approver or severity stays `REPLACE ME` and is listed in the report. A blank can be filled; a guess cannot be seen.
 - **Never invent a framework mapping.** Map a requirement to a clause only when the source or the user says so.
 - **Never add a vocabulary entry to make a document validate.** If the value is missing from `program/model/`, ask.
+- **A clause with a title and a text of its own is one entry with both `title` and `text`.** Never write the title in bold inside the text.
 - **A requirement is one enforceable statement.** Context goes in the body, and the body never copies or indexes the requirements: the dashboard draws them after it.
 - **Evidence is an id from `program/model/evidence.yml`, never a committed file.** If the proof is not in the catalog yet, propose the entry.

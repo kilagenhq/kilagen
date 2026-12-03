@@ -145,7 +145,7 @@
     "requirements_array": {
       "type": "array",
       "minItems": 1,
-      "description": "The numbered requirements this standard imposes, in reading order. Framework mappings live here, per requirement, which is what makes coverage auditable. An entry with a `title` and no `text` is a heading: it groups the requirements under it, and it is not a requirement — nothing maps to it, proves it or is filed against it.",
+      "description": "The numbered requirements this standard imposes, in reading order. Framework mappings live here, per requirement, which is what makes coverage auditable. An entry with a `title` and no `text` is a heading: it groups the requirements under it, and it is not a requirement — nothing maps to it, proves it or is filed against it. An entry with a `title` and a `text` is a requirement with a title of its own: drawn as a heading with its text under it, and the entries numbered under it are drawn inside it.",
       "items": {
         "type": "object",
         "properties": {
@@ -156,7 +156,7 @@
           "title": {
             "type": "string",
             "minLength": 1,
-            "description": "Makes the entry a heading, the title of the requirements numbered under it (`2.4 Audit Log Review` over 2.4.1, 2.4.2). A heading has no `text`, `frameworks`, `evidence` or `how_demonstrated`."
+            "description": "The entry's title. With no `text`, the entry is a heading, the title of the requirements numbered under it (`2.4 Audit Log Review` over 2.4.1, 2.4.2), and has no `frameworks`, `evidence` or `how_demonstrated`. With a `text`, it is a requirement whose clause has a title (`3.2 Visitors`, a paragraph, then 3.2.1 to 3.2.3): counted, mapped and proven like any other."
           },
           "text": {
             "type": "string",
@@ -176,11 +176,11 @@
           "scope": {
             "type": "string",
             "pattern": "^[a-z][a-z0-9-]*$",
-            "description": "Where this requirement applies, when not everywhere: an id from program/model/scopes.yml (e.g. cde). On a heading it covers every entry numbered under it, which may not declare a different one."
+            "description": "Where this requirement applies, when not everywhere: an id from program/model/scopes.yml (e.g. cde). On an entry with a title, heading or requirement, it covers every entry numbered under it, which may not declare a different one."
           },
           "implements": {
             "$ref": "#/$defs/implements_field",
-            "description": "On a heading only: the policy objectives the requirements under it implement."
+            "description": "On a heading only (a title and no text): the policy objectives the requirements under it implement."
           }
         },
         "required": [
@@ -193,11 +193,22 @@
           ]
         },
         "then": {
-          "properties": {
-            "text": false,
-            "frameworks": false,
-            "evidence": false,
-            "how_demonstrated": false
+          "if": {
+            "required": [
+              "text"
+            ]
+          },
+          "then": {
+            "properties": {
+              "implements": false
+            }
+          },
+          "else": {
+            "properties": {
+              "frameworks": false,
+              "evidence": false,
+              "how_demonstrated": false
+            }
           }
         },
         "else": {

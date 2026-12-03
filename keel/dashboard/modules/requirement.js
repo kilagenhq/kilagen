@@ -121,7 +121,7 @@ export function mkRecordRow(label, value, cls) {
  * @param {string} text What the requirement says.
  * @param {Array<Node>} [badges] What stands against it.
  */
-export function mkRecordHead(ref, key, text, badges) {
+export function mkRecordHead(ref, key, text, badges, title) {
   const head = mk('div', 'req-head');
 
   const marker = mk('button', 'req-ref');
@@ -140,7 +140,10 @@ export function mkRecordHead(ref, key, text, badges) {
   });
   head.appendChild(marker);
 
-  head.appendChild(renderReqText(text, 'req-text', key));
+  const body = renderReqText(text, 'req-text', key);
+  /* A clause with a title of its own carries it wherever its text is read alone. */
+  if (title) body.insertBefore(mk('div', 'req-title', String(title)), body.firstChild);
+  head.appendChild(body);
   if (badges && badges.length) {
     const row = mk('div', 'req-badges');
     badges.forEach(function(badge) { row.appendChild(badge); });

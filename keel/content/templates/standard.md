@@ -18,6 +18,7 @@ last_reviewed: 2026-01-01
 next_review: 2027-01-01
 requirements:                # the requirements themselves — text and mappings live here
   - ref: "1"                 # a heading: a title and no text, over the requirements numbered under it
+                             # (with a text too, it is a requirement whose clause has a title)
     title: REPLACE ME
     # scope: replace-me      # optional, an id from program/model/scopes.yml; covers everything under 1
     # implements: pol-replace-me#1   # optional: the policy objective the requirements under 1 implement

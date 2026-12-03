@@ -70,7 +70,11 @@ function contestBlock(container, fm) {
   head.appendChild(idLink(String(fm.requirement).split('#')[0]));
   head.appendChild(mk('code', 'req-ref', fm.requirement));
   block.appendChild(head);
-  if (req && req.text) block.appendChild(renderReqText(req.text, 'req-text', fm.requirement));
+  if (req && req.text) {
+    const text = renderReqText(req.text, 'req-text', fm.requirement);
+    if (req.title) text.insertBefore(mk('div', 'req-title', String(req.title)), text.firstChild);
+    block.appendChild(text);
+  }
   else block.appendChild(mk('div', 'req-text id-link-missing', 'This requirement does not resolve.'));
 
   const stateLine = mk('div', 'contest-state');

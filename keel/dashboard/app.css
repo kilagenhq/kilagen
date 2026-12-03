@@ -1477,6 +1477,10 @@ th.sortable[aria-sort="descending"] .sort-btn::after { content: " \2193"; color:
   color: var(--fg2);
   line-height: 1.5;
 }
+.mapping-req-title { display: block; font-size: var(--text-sm); color: var(--fg); font-weight: 600; }
+/* A requirement whose clause has a title: the title leads its text wherever
+   that text is read on its own (the audit pack, a gap's page). */
+.req-title { font-weight: 600; color: var(--fg); margin-bottom: var(--space-xs); }
 .mapping-cell { vertical-align: top; white-space: normal; }
 .mapping-cell .pill { margin: 0 3px 3px 0; }
 .mapping-none { color: var(--fg3); font-family: var(--mono); }
