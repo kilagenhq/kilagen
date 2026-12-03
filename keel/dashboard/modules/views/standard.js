@@ -1,5 +1,5 @@
 import { mkClickable, mk, mkEmpty, th, makeSortable, formatRoles, mkStatStrip } from '../dom.js';
-import { state, derivedState, isOpenGap, isLiveException } from '../state.js';
+import { state, derivedState, isOpenGap, isLiveException, isHeading } from '../state.js';
 import { go, setParams, splitHash, getHash } from '../nav.js';
 import { chip, docChip } from '../doclink.js';
 import { safeUrl } from '../security.js';
@@ -8,7 +8,8 @@ import { renderConnections } from '../connections.js';
 import { renderDocBody } from '../docbody.js';
 import { requirementRowsOf, proofRows } from '../evidence.js';
 import { mkRecord, mkRecordHead, mkRecordRow, mkEvidenceEntry, mkMappingRows,
-         clauseRoute } from '../requirement.js';
+         clauseRoute, mkReqHeading, mkScopeTag } from '../requirement.js';
+import { firstLine } from '../parsers.js';
 import { evidenceTable } from './evidence.js';
 
 /* A standard, five ways.
@@ -22,9 +23,11 @@ import { evidenceTable } from './evidence.js';
  * rather than a pile of chips it stands on its own, and the merged tab had
  * become the longest page in the console.
  *
- * So: Content is the document's own words. Requirements is the addressable
- * list. And three more are questions asked of that list, each a table that
- * exists nowhere else:
+ * So: Content is the whole document as it is read and printed — its history,
+ * its own words, then its requirements as numbered text, each number a way
+ * into its record. Requirements is the working view: the addressable list,
+ * with evidence and mappings. And three more are questions asked of that list,
+ * each a table that exists nowhere else:
  *
  *   Mappings   requirement x framework, the matrix
  *   Gaps       everything ever filed against it, with its state
@@ -42,6 +45,8 @@ const TAB_KEYS = ['content', 'requirements', 'mappings', 'gaps', 'evidence'];
 /* ===== What each tab counts ===== */
 
 function requirementsOf(fm) { return (fm.requirements || []).filter(Boolean); }
+/* The requirements proper: what a badge counts. Headings only group them. */
+function countable(fm) { return requirementsOf(fm).filter(function(req) { return !isHeading(req); }); }
 
 /* The frameworks this standard actually carries, in a stable order. A column
    is drawn because a requirement maps to it, never because it is in scope:
@@ -96,8 +101,12 @@ function evidenceCounts(fm) {
 
 /* ===== Requirements ===== */
 
-function renderContent(container, fm, path) {
-  renderDocBody(container, path, fm.title);
+function renderContent(container, fm, path, tabs) {
+  /* The whole document: History, the body, then the requirements as text.
+     A requirement's number opens its record in the working view. */
+  renderDocBody(container, path, fm.title, {
+    onRef: function(ref) { tabs.open('requirements', ref); },
+  });
   /* Connections belongs to the document, so it lives with the document's own
      words rather than under every tab. At panel width the ids are unreadable,
      which is why it is here and not in the right-hand panel. */
@@ -113,19 +122,39 @@ function renderRequirements(container, fm) {
     return;
   }
 
-  /* The tab is called Requirements; this note is what distinguishes these from
-     the body's own `## Requirements`, which the shipped template reserves for
-     context a requirement cannot carry. */
+  /* Content already reads the requirements as text; this note says what this
+     view adds to them. */
   container.appendChild(mk('p', 'section-note',
     'Each one is addressable on its own: a framework clause maps to it, and a gap '
     + 'or an exception is filed against it by id.'));
 
-  rows.forEach(function(row) {
+  /* In the document's order, headings included: the standard groups its
+     requirements, and the working view keeps the grouping. */
+  const byKey = {};
+  rows.forEach(function(row) { byKey[row.key] = row; });
+  requirementsOf(fm).forEach(function(entry) {
+    if (isHeading(entry)) {
+      /* Addressable like a record, so an objective implemented through it
+         can open the standard here. */
+      const heading = mkReqHeading(entry);
+      heading.id = recordId(entry.ref);
+      container.appendChild(heading);
+      return;
+    }
+    const row = byKey[String(fm.id || '') + '#' + String(entry.ref || '')];
+    if (!row) return;
+    /* A requirement with a title opens a group like a heading does, and is
+       itself the first record in it: the number stays on the record, where
+       it copies the key and where a link lands. */
+    if (entry.title) container.appendChild(mkReqHeading(entry, { titleOnly: true }));
     const req = row.req;
     const live = state.requirements[row.key] || { gaps: [], exceptions: [] };
     const record = mkRecord();
+    record.id = recordId(req.ref);
 
-    const badges = (live.gaps || []).map(function(id) { return gapChip(id, 'gap'); })
+    const scope = mkScopeTag(live.scope);
+    const badges = (scope ? [scope] : [])
+      .concat((live.gaps || []).map(function(id) { return gapChip(id, 'gap'); }))
       .concat((live.exceptions || []).map(function(id) { return gapChip(id, 'exception'); }));
     record.appendChild(mkRecordHead(String(req.ref || ''), row.key, req.text, badges));
 
@@ -154,6 +183,11 @@ function renderRequirements(container, fm) {
     container.appendChild(record);
   });
 }
+
+/* Where a requirement's record, or a heading, is on the page, so a number in
+   Content or an objective in a policy can land on it. Only one standard is
+   ever on screen, and its refs are unique, so the ref is enough. */
+function recordId(ref) { return 'req-' + String(ref == null ? '' : ref).replace(/[^A-Za-z0-9_-]/g, '_'); }
 
 /* A gap or an exception beside the requirement it contests, coloured by which
    of the two it is. */
@@ -190,9 +224,24 @@ function renderMappings(container, fm) {
 
   rows.forEach(function(req) {
     const tr = mk('tr');
+    if (isHeading(req)) {
+      /* A heading spans the row: nothing maps to it, so it has no cells. */
+      tr.className = 'mapping-heading';
+      const cell = mk('th', 'mapping-heading-cell');
+      cell.setAttribute('scope', 'colgroup');
+      cell.colSpan = frameworks.length + 1;
+      cell.appendChild(mk('span', 'req-heading-ref', String(req.ref || '')));
+      cell.appendChild(mk('span', 'req-heading-title', String(req.title || '')));
+      tr.appendChild(cell);
+      table.appendChild(tr);
+      return;
+    }
     const first = mk('td', 'mapping-req');
     first.appendChild(mk('code', 'req-ref', String(req.ref || '')));
-    first.appendChild(mk('span', 'mapping-req-text', String(req.text || '').trim()));
+    if (req.title) first.appendChild(mk('span', 'req-heading-title mapping-req-title', String(req.title)));
+    const text = mk('span', 'mapping-req-text', firstLine(req.text));
+    text.title = String(req.text || '').trim();
+    first.appendChild(text);
     tr.appendChild(first);
 
     frameworks.forEach(function(key) {
@@ -353,7 +402,7 @@ function badgeOf(key, fm) {
   /* The prose has no number worth putting on a tab, and a badge invented so
      that every tab has one is a badge nobody can read. */
   if (key === 'content') return null;
-  if (key === 'requirements') return { text: String(requirementsOf(fm).length) };
+  if (key === 'requirements') return { text: String(countable(fm).length) };
   if (key === 'mappings') return { text: String(clauseCount(fm)) };
   if (key === 'gaps') {
     const open = standing(fm);
@@ -405,7 +454,7 @@ export function renderStandardTabs(container, fm, path) {
     bar.appendChild(btn);
   });
 
-  function select(key) {
+  function select(key, focusRef) {
     current = key;
     TAB_KEYS.forEach(function(other) {
       const on = other === key;
@@ -421,8 +470,11 @@ export function renderStandardTabs(container, fm, path) {
        only `tab` is written, and the default is written as its absence. */
     const next = splitHash(getHash()).params;
     if (key === DEFAULT_TAB) delete next.tab; else next.tab = key;
+    /* `req` says which record was asked for, so the link can be shared. */
+    if (key === 'requirements' && focusRef) next.req = focusRef; else delete next.req;
     setParams('doc/' + path, next);
-    RENDERERS[key](panel, fm, path);
+    RENDERERS[key](panel, fm, path, { open: select });
+    if (key === 'requirements' && focusRef) focusRecord(panel, focusRef);
   }
 
   /* Left and right move between tabs, which is what a tablist promises. */
@@ -438,5 +490,13 @@ export function renderStandardTabs(container, fm, path) {
 
   container.appendChild(bar);
   container.appendChild(panel);
-  select(current);
+  select(current, current === 'requirements' ? params.req : null);
+}
+
+/* Bring one record, or a heading, into view and mark it. */
+function focusRecord(panel, ref) {
+  const record = panel.querySelector('#' + recordId(ref));
+  if (!record) return;
+  record.classList.add('req-record-focus');
+  if (typeof record.scrollIntoView === 'function') record.scrollIntoView({ block: 'start' });
 }

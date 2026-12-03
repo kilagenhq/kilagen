@@ -212,9 +212,8 @@ def extract_frontmatter(path: Path, *, raise_on_error: bool = False) -> dict | N
     if not text.startswith("---"):
         _warn(f"File does not open with a '---' frontmatter block (skipped): {path}")
         return None
-    try:
-        end = text.index("---", 3)
-    except ValueError:
+    end = frontmatter_end(text)
+    if end is None:
         _warn(f"File has opening '---' but no closing '---' (skipped): {path}")
         return None
     try:
@@ -224,6 +223,20 @@ def extract_frontmatter(path: Path, *, raise_on_error: bool = False) -> dict | N
             raise
         _warn(f"YAML parse error in {path}: {exc}")
         return None
+
+
+_CLOSING_FENCE = re.compile(r"^---[ \t]*$", re.M)
+
+
+def frontmatter_end(text: str) -> int | None:
+    """Where the frontmatter's closing ``---`` starts, or None when there is none.
+
+    The closing fence is a line of its own. A bare ``---`` anywhere would also
+    match the rule of a markdown table (``|---|``) inside a requirement's text,
+    and cut the frontmatter there.
+    """
+    match = _CLOSING_FENCE.search(text, text.find("\n") + 1 if "\n" in text else len(text))
+    return match.start() if match else None
 
 
 # Fields carried into the registry for every document, with an empty default.
@@ -329,16 +342,18 @@ def load_model() -> dict:
 
     Returns:
         ``{"domains": [...], "capabilities": [...], "systems": [...],
-        "evidence": [...], "evidence_state": {...}, "risk_taxonomy": {...}}``.
+        "scopes": [...], "evidence": [...], "evidence_state": {...},
+        "risk_taxonomy": {...}}``.
         A missing file yields an empty collection; the validators are what
         report it as an error.
     """
-    model = {"domains": [], "capabilities": [], "systems": [], "evidence": [],
-             "evidence_state": {}, "risk_taxonomy": {}}
+    model = {"domains": [], "capabilities": [], "systems": [], "scopes": [],
+             "evidence": [], "evidence_state": {}, "risk_taxonomy": {}}
     for key, filename, list_key in (
         ("domains", "domains.yml", "domains"),
         ("capabilities", "capabilities.yml", "capabilities"),
         ("systems", "systems.yml", "systems"),
+        ("scopes", "scopes.yml", "scopes"),
         ("evidence", "evidence.yml", "evidence"),
     ):
         path = MODEL / filename
@@ -422,6 +437,7 @@ def model_ids(model: dict) -> dict[str, set[str]]:
         "domains": {d["id"] for d in model["domains"] if isinstance(d.get("id"), str)},
         "capabilities": {c["id"] for c in model["capabilities"] if isinstance(c.get("id"), str)},
         "systems": {s["id"] for s in model["systems"] if isinstance(s.get("id"), str)},
+        "scopes": {s["id"] for s in model.get("scopes") or [] if isinstance(s.get("id"), str)},
     }
 
 
@@ -529,6 +545,7 @@ def _parse_framework_file(path: Path) -> dict | None:
         clauses = None
 
     refs: list[str] = []
+    sections: dict[str, list[str]] = {}
     meta_groups = []
     if groups:
         for group in groups:
@@ -537,6 +554,7 @@ def _parse_framework_file(path: Path) -> dict | None:
                 continue
             group_refs = _clause_refs(group.get("clauses"))
             refs.extend(group_refs)
+            sections.update(_clause_sections(group.get("clauses")))
             meta_groups.append({
                 "id": group.get("id", ""),
                 "name": group.get("name", ""),
@@ -547,6 +565,7 @@ def _parse_framework_file(path: Path) -> dict | None:
             })
     else:
         refs = _clause_refs(clauses)
+        sections.update(_clause_sections(clauses))
 
     meta = {
         "name": data.get("name", ""),
@@ -557,7 +576,16 @@ def _parse_framework_file(path: Path) -> dict | None:
     }
     if not meta_groups:
         meta["clauses"] = _clause_entries(clauses)
-    return {"meta": meta, "refs": refs}
+    return {"meta": meta, "refs": refs, "sections": sections}
+
+
+def _clause_sections(clauses) -> dict[str, list[str]]:
+    """``{clause_ref: [section refs]}`` for the clauses that have sections."""
+    found: dict[str, list[str]] = {}
+    for c in clauses or []:
+        if isinstance(c, dict) and isinstance(c.get("ref"), str) and isinstance(c.get("clauses"), list):
+            found[c["ref"]] = _clause_refs(c["clauses"])
+    return found
 
 
 def _clause_entries(clauses) -> list[dict]:
@@ -568,8 +596,11 @@ def _clause_entries(clauses) -> list[dict]:
             ref = c.get("ref")
             if not isinstance(ref, str) or not ref:
                 continue
-            entries.append({"ref": ref, "name": c.get("name", ""),
-                            "description": c.get("description", "")})
+            entry = {"ref": ref, "name": c.get("name", ""),
+                     "description": c.get("description", "")}
+            if isinstance(c.get("clauses"), list):
+                entry["sections"] = _clause_entries(c["clauses"])
+            entries.append(entry)
         elif isinstance(c, str):
             entries.append({"ref": c, "name": "", "description": ""})
         else:
@@ -628,6 +659,19 @@ def load_framework_vocab(frameworks_dir: Path | None = None,
     return vocab
 
 
+def load_framework_sections(frameworks_dir: Path | None = None,
+                            shipped_dir: Path | None = None) -> dict[str, dict[str, list[str]]]:
+    """The sections beneath each clause: ``{framework_id: {clause_ref: [section refs]}}``.
+
+    Kept out of ``load_framework_vocab`` on purpose: the clause list is the
+    denominator, and a section is never counted on its own. A requirement may
+    map to a section, and its clause is mapped when it does.
+    """
+    return {fw_id: (parsed["sections"] if parsed else {})
+            for fw_id, path in framework_files(frameworks_dir, shipped_dir).items()
+            for parsed in [_parse_framework_file(path)]}
+
+
 def load_framework_meta(frameworks_dir: Path | None = None,
                         shipped_dir: Path | None = None) -> dict[str, dict]:
     """Load the structure and prose of every framework, for the dashboard.
@@ -653,6 +697,142 @@ def config_framework_ids(config: dict) -> list[str]:
             if isinstance(f, dict) and "id" in f]
 
 
+def is_heading(req) -> bool:
+    """Whether an entry of ``requirements:`` is a heading rather than a requirement.
+
+    A heading has a ``title`` and no ``text``. It groups the requirements under
+    it (``2.4 Audit Log Review`` over 2.4.1 to 2.4.3) and is nothing else: not
+    indexed, not mapped, not proven, not counted, and nothing is filed against it.
+    """
+    return isinstance(req, dict) and bool(req.get("title")) and not req.get("text")
+
+
+def requirement_order(key: str) -> tuple:
+    """Sort key for a requirement key, ``std-x#3.1.10``: by standard, then by number.
+
+    A ref is a number per level, so 3.1.2 comes before 3.1.10; sorted as
+    text, it would come after.
+    """
+    std, _, ref = str(key).partition("#")
+    parts = tuple(int(p) if p.isdigit() else 0 for p in ref.split(".")) if ref else ()
+    return (std, parts, ref)
+
+
+def first_line(text) -> str:
+    """The first non-blank line of a requirement's text, as tables and reports show it.
+
+    A text written as a literal block may hold a list or a table; one line of
+    a report is for its opening sentence.
+    """
+    for line in str(text or "").splitlines():
+        if line.strip():
+            return line.strip()
+    return ""
+
+
+def has_title(req) -> bool:
+    """Whether an entry carries a title: a heading, or a requirement whose clause has one.
+
+    Either way the entries numbered under it are its own (3.2.1 under
+    ``3.2 Visitors``): they inherit its scope and are drawn inside it.
+    """
+    return isinstance(req, dict) and bool(req.get("title"))
+
+
+def requirements_of(doc: dict) -> list[dict]:
+    """A standard's requirements proper, headings left out, in document order."""
+    return [req for req in doc.get("requirements") or []
+            if isinstance(req, dict) and not is_heading(req)]
+
+
+def heading_above(entries: list[dict], ref: str, has=None) -> dict | None:
+    """The nearest titled entry whose number contains ``ref`` (2.5 over 2.5.3).
+
+    A heading, or a requirement with a title: both hold what is numbered
+    under them. ``has`` narrows it to one carrying that field. Numbering, not
+    position, says what a title covers: it is what the reader goes by.
+    """
+    headings = {str(e.get("ref")): e for e in entries if has_title(e)}
+    parts = str(ref).split(".")
+    for depth in range(len(parts) - 1, 0, -1):
+        heading = headings.get(".".join(parts[:depth]))
+        if heading is not None and (has is None or heading.get(has)):
+            return heading
+    return None
+
+
+def scopes_of(doc: dict) -> dict[str, str]:
+    """Where each entry of a standard applies, keyed by ref; unscoped ones left out.
+
+    An entry's own ``scope``, or else that of the nearest heading above it
+    that has one. ``check refs`` refuses an entry that contradicts its
+    heading, so for valid content the two can never disagree.
+    """
+    entries = [e for e in doc.get("requirements") or [] if isinstance(e, dict) and "ref" in e]
+    out: dict[str, str] = {}
+    for entry in entries:
+        own = entry.get("scope")
+        if isinstance(own, str) and own:
+            out[str(entry["ref"])] = own
+            continue
+        heading = heading_above(entries, entry["ref"], has="scope")
+        if heading is not None and isinstance(heading.get("scope"), str):
+            out[str(entry["ref"])] = heading["scope"]
+    return out
+
+
+def implements_of(value) -> list[str]:
+    """``implements`` as a list, whether it was written as one reference or several."""
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, list):
+        return [v for v in value if isinstance(v, str)]
+    return []
+
+
+def objective_index(documents: list[dict]) -> dict[str, dict]:
+    """Every objective of every policy, keyed ``pol-id#ref``, in document order."""
+    index: dict[str, dict] = {}
+    for doc in documents:
+        if doc.get("type") != "policy":
+            continue
+        for obj in doc.get("objectives") or []:
+            if isinstance(obj, dict) and "ref" in obj:
+                index[f"{doc.get('id', '')}#{obj['ref']}"] = {
+                    "policy": doc.get("id", ""), "ref": str(obj["ref"]),
+                    "text": obj.get("text", "")}
+    return index
+
+
+def implementations(documents: list[dict]) -> dict[str, list[dict]]:
+    """Who implements each objective: ``{pol-id#ref: [{standard, heading, requirements}]}``.
+
+    ``heading`` is the ref of the heading that carries ``implements``, or None
+    when the whole standard does; ``requirements`` are the keys of what it
+    brings: the requirements numbered under that heading, or all of them.
+    Every objective is present, with an empty list when nobody implements it.
+    """
+    out: dict[str, list[dict]] = {key: [] for key in objective_index(documents)}
+    for doc in documents:
+        if doc.get("type") != "standard":
+            continue
+        std_id = str(doc.get("id", ""))
+        reqs = [r for r in requirements_of(doc) if "ref" in r]
+        sources = [(None, implements_of(doc.get("implements")))]
+        sources += [(str(e["ref"]), implements_of(e.get("implements")))
+                    for e in doc.get("requirements") or []
+                    if is_heading(e) and "ref" in e and e.get("implements")]
+        for heading, targets in sources:
+            under = [r for r in reqs
+                     if heading is None or str(r["ref"]).startswith(heading + ".")]
+            for target in targets:
+                if target in out:
+                    out[target].append({
+                        "standard": std_id, "heading": heading,
+                        "requirements": [f"{std_id}#{r['ref']}" for r in under]})
+    return out
+
+
 def requirement_index(documents: list[dict]) -> dict[str, dict]:
     """Index every requirement inside every standard, keyed ``std-id#ref``.
 
@@ -664,12 +844,19 @@ def requirement_index(documents: list[dict]) -> dict[str, dict]:
         if doc.get("type") != "standard":
             continue
         std_id = doc.get("id", "")
-        for req in doc.get("requirements") or []:
-            if not isinstance(req, dict) or "ref" not in req:
+        scopes = scopes_of(doc)
+        for req in requirements_of(doc):
+            if "ref" not in req:
                 continue
             key = f"{std_id}#{req['ref']}"
             index[key] = {"standard": std_id, "ref": str(req["ref"]),
                           "text": req.get("text", ""), "frameworks": req.get("frameworks") or {}}
+            if req.get("title"):
+                index[key]["title"] = str(req["title"])
+            # Resolved here, once: a requirement under a scoped heading carries
+            # the heading's scope, so no reader has to walk the numbering.
+            if str(req["ref"]) in scopes:
+                index[key]["scope"] = scopes[str(req["ref"])]
     return index
 
 
@@ -737,6 +924,7 @@ PROGRAM_FILE_RULES: tuple[tuple[str, str | None], ...] = (
     ("model/domains.yml", "model-domains.schema.json"),
     ("model/capabilities.yml", "model-capabilities.schema.json"),
     ("model/systems.yml", "model-systems.schema.json"),
+    ("model/scopes.yml", "model-scopes.schema.json"),
     ("model/risk-taxonomy.yml", "model-risk-taxonomy.schema.json"),
     ("model/evidence.yml", "model-evidence.schema.json"),
     ("model/evidence-state.yml", "model-evidence-state.schema.json"),

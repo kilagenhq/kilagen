@@ -3,9 +3,10 @@ import { state, isLiveException, supersededBy, statusOf } from '../state.js';
 import { go, setActiveView, setBread, mainEl, rightEl, showRightPanel } from '../nav.js';
 import { safeUrl } from '../security.js';
 import { renderConnections } from '../connections.js';
-import { idLink } from '../doclink.js';
+import { idLink, objectiveLink, implementsOf } from '../doclink.js';
 import { renderStandardTabs } from './standard.js';
 import { renderDocBody } from '../docbody.js';
+import { renderReqText } from '../parsers.js';
 import { typeColor, typeLabel, typePlural, statusColor, SEVERITY_COLORS, daysUntil } from '../constants.js';
 
 /* One document, its metadata, its body, and what it relates to.
@@ -37,6 +38,26 @@ function relatedSection(container, title, ids) {
   });
 }
 
+/* What policy objectives a standard implements: as a whole, and through its
+   headings. The typed link between a policy and its standards, which
+   `related` never was. */
+function implementsSection(container, fm) {
+  if (fm.type !== 'standard') return;
+  const rows = implementsOf(fm.implements).map(function(key) { return { key: key, heading: null }; });
+  (fm.requirements || []).forEach(function(entry) {
+    if (!entry || !entry.title || entry.text) return;
+    implementsOf(entry.implements).forEach(function(key) { rows.push({ key: key, heading: entry }); });
+  });
+  if (!rows.length) return;
+  container.appendChild(mk('h2', '', 'Implements'));
+  rows.forEach(function(row) {
+    const line = mk('div', 'implements-row');
+    line.appendChild(objectiveLink(row.key));
+    if (row.heading) line.appendChild(mk('span', 'implements-via', 'through ' + row.heading.ref + ' ' + row.heading.title));
+    container.appendChild(line);
+  });
+}
+
 /* A gap or an exception is defined by the requirement it contests. Showing
    that requirement's text here is what makes the document readable alone. */
 function contestBlock(container, fm) {
@@ -49,7 +70,11 @@ function contestBlock(container, fm) {
   head.appendChild(idLink(String(fm.requirement).split('#')[0]));
   head.appendChild(mk('code', 'req-ref', fm.requirement));
   block.appendChild(head);
-  if (req && req.text) block.appendChild(mk('div', 'req-text', String(req.text).trim()));
+  if (req && req.text) {
+    const text = renderReqText(req.text, 'req-text', fm.requirement);
+    if (req.title) text.insertBefore(mk('div', 'req-title', String(req.title)), text.firstChild);
+    block.appendChild(text);
+  }
   else block.appendChild(mk('div', 'req-text id-link-missing', 'This requirement does not resolve.'));
 
   const stateLine = mk('div', 'contest-state');
@@ -306,8 +331,36 @@ export function navigateDoc(path) {
   pillSection('Compensating controls', fm.compensating_controls);
   certificationSection(fm.certifications);
 
+  implementsSection(rightEl, fm);
   relatedSection(rightEl, 'Related', fm.related);
   relatedSection(rightEl, 'Supersedes', fm.supersedes);
   publishBlock(rightEl, fm);
   mkSourcePanel(rightEl, path);
+  migratedFromRows(rightEl, fm.migrated_from);
+}
+
+/* Where a migrated document came from, under Source: it is part of where this
+   file comes from, not a warning about it. No banner, unlike
+   `source_of_truth` — after a migration the copy here is the one that rules,
+   and a banner saying otherwise would be wrong. */
+export function migratedFromRows(container, origins) {
+  if (!Array.isArray(origins)) return;
+  origins.forEach(function(origin) {
+    if (!origin) return;
+    const row = mk('div', 'meta-row migrated-from');
+    row.appendChild(mk('span', 'meta-key', 'Migrated from'));
+    const value = mk('span', 'meta-val');
+    const href = safeUrl(origin.url);
+    if (href) {
+      const link = mk('a', 'source-link', 'Original document ↗');
+      link.href = href; link.target = '_blank'; link.rel = 'noopener noreferrer';
+      link.title = String(origin.url);
+      value.appendChild(link);
+    } else {
+      value.appendChild(mk('span', 'id-link-missing', String(origin.url || '')));
+    }
+    if (origin.date) value.appendChild(mk('span', 'migrated-from-date', ' ' + origin.date));
+    row.appendChild(value);
+    container.appendChild(row);
+  });
 }

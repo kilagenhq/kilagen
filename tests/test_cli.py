@@ -223,6 +223,51 @@ class UpgradeTests(_ScaffoldFixture):
             cli.cmd_upgrade(_args(apply=True))
         self.assertIn("downgrade", str(caught.exception))
 
+    def test_a_file_that_cannot_be_written_is_named_and_the_others_are_written(self):
+        # A sandbox that will not let `.claude/skills/` be written used to stop
+        # the run with a traceback at the first file, writing none.
+        self._release("alpha.txt", "alpha v2\n")
+        self._release("beta.txt", "beta v2\n")
+        real_copy = cli.shutil.copyfile
+
+        def copyfile(source, target, *a, **k):
+            if Path(target).name.startswith(".alpha.txt"):
+                raise PermissionError(1, "Operation not permitted", str(target))
+            return real_copy(source, target, *a, **k)
+
+        cli.shutil.copyfile = copyfile
+        self.addCleanup(lambda: setattr(cli.shutil, "copyfile", real_copy))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = cli.cmd_upgrade(_args(apply=True))
+        self.assertEqual(code, 1)
+        self.assertEqual((self.instance / "beta.txt").read_text(), "beta v2\n")
+        self.assertEqual((self.instance / "alpha.txt").read_text(), "alpha v1\n")
+        self.assertIn("alpha.txt: Operation not permitted", out.getvalue())
+        self.assertNotIn("Traceback", out.getvalue())
+        # The unwritten file keeps its old record, so the next run offers it again.
+        cli.shutil.copyfile = real_copy
+        _quiet(cli.cmd_upgrade, _args(apply=True))
+        self.assertEqual((self.instance / "alpha.txt").read_text(), "alpha v2\n")
+
+    def test_a_refused_timestamp_copy_does_not_make_a_written_file_look_unwritten(self):
+        # copystat fails on a file the user can write but does not own; the
+        # content is in place, so the manifest must record it as written.
+        self._release("alpha.txt", "alpha v2\n")
+        real_stat = cli.shutil.copystat
+
+        def copystat(*a, **k):
+            raise PermissionError(1, "Operation not permitted")
+
+        cli.shutil.copystat = copystat
+        self.addCleanup(lambda: setattr(cli.shutil, "copystat", real_stat))
+        code, _ = _quiet(cli.cmd_upgrade, _args(apply=True))
+        self.assertEqual(code, 0)
+        self.assertEqual((self.instance / "alpha.txt").read_text(), "alpha v2\n")
+        self.assertEqual(self._manifest()["files"]["alpha.txt"]["sha256"],
+                         cli._sha256(self.instance / "alpha.txt"))
+        self.assertEqual([p.name for p in self.instance.iterdir() if "kilagen-tmp" in p.name], [])
+
     def test_upgrade_outside_an_instance_is_refused(self):
         (self.instance / cli.MANIFEST_NAME).unlink()
         with self.assertRaises(cli.CommandError):

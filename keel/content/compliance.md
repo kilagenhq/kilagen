@@ -24,6 +24,81 @@ That is what makes it addressable. A framework clause maps to `1.2`, and a gap
 or an exception is filed against `std-access-control#1.2` — never against "the
 document".
 
+The text is markdown, so a clause that is one requirement with a list in it
+stays a list. Write it as a literal block (`|`): a folded one (`>`) joins the
+lines, and the list with them.
+
+```yaml
+  - ref: "2.3"
+    text: |
+      Production data may be copied out of production only with:
+
+      - a documented business need;
+      - the data owner's approval;
+      - encrypted media.
+```
+
+The originals group their clauses under numbered headings, and so can a
+standard. An entry with a `title` and no `text` is a **heading**: it groups the
+requirements numbered under it and is nothing else. It is not a requirement, so
+it carries no `frameworks`, `evidence` or `how_demonstrated`, nothing is filed
+against it, and no count includes it.
+
+```yaml
+  - ref: "2.4"
+    title: Audit Log Review
+  - ref: "2.4.1"
+    text: Audit logs are processed automatically by the log analysis platform.
+```
+
+A clause that has a title and a text of its own (a lead-in paragraph, then the
+clauses under it) is an entry with both. It is a requirement, mapped and
+proven like any other, and it is drawn as a heading with its text under it. The
+entries numbered under it are drawn inside it and take its scope, as under a
+heading. Only a heading carries `implements`.
+
+```yaml
+  - ref: "3.2"
+    title: Visitors
+    text: A visitor to an office is registered at reception before entering.
+  - ref: "3.2.1"
+    text: A visitor is escorted at all times beyond reception.
+```
+
+A requirement that applies only somewhere — the cardholder data environment,
+production — says so with `scope`, an id from `program/model/scopes.yml`. On a
+heading, the scope covers every entry numbered under it, which may not declare
+another one. So one standard holds the general requirements and the ones that
+bind a smaller part of the estate, and neither reads as the other.
+
+```yaml
+# program/model/scopes.yml
+scopes:
+  - id: cde
+    name: Cardholder data environment
+    description: The systems that store, process or transmit cardholder data.
+
+# in the standard
+  - ref: "2.5"
+    title: Cardholder data environment
+    scope: cde
+  - ref: "2.5.3"
+    text: Logs of the cardholder data environment are reviewed daily.
+```
+
+The file is optional, like `systems.yml`: `kilagen check refs` asks for it only
+once a scope is used. The dashboard labels a scoped requirement. Once two scopes
+are in use, a framework's page in Compliance can be narrowed to what applies in
+one of them: the requirements written for it, and those with no scope, which
+apply everywhere.
+
+A scope is not a framework. A requirement mapped to PCI DSS that binds the whole
+company takes no scope; `frameworks` already says what it answers.
+
+A `ref` deeper than three levels (`3.1.2.4`) passes, with a note from `kilagen
+check refs`: such a clause is usually one point of a list, and reads better in
+the text of its parent.
+
 The proof is declared once, in `program/model/evidence.yml`, and a requirement
 points at it by id. Several requirements may share one entry:
 
@@ -49,9 +124,35 @@ PCI DSS clause 8            (from the shipped vocabulary, in scope via program/c
     → and by exc-legacy-batch-account          (somebody did, until 2026-12-31)
 ```
 
+Above the requirement, the policy it serves. A policy numbers its objectives,
+and a standard says which one it implements, as a whole or through one of its
+headings:
+
+```yaml
+# pol-acceptable-use
+objectives:
+  - ref: "3"
+    text: Data and equipment on the corporate systems belong to the company.
+
+# std-acceptable-use
+requirements:
+  - ref: "3"
+    title: General Use and Ownership
+    implements: pol-acceptable-use#3
+```
+
+```
+pol-acceptable-use objective 3
+  ← implemented by std-acceptable-use, heading 3 (the requirements numbered 3.x)
+```
+
+The policy's page lists, under each objective, the standards that implement it
+with their number of requirements, how many have evidence, and the gaps still
+open against them; an objective nothing implements says so.
+
 Every arrow in that chain is checked. A clause that is not in the vocabulary, a
 framework that is not in `config.yml`, a requirement reference that resolves to
-nothing — each fails `kilagen check`.
+nothing, an `implements` that names no objective — each fails `kilagen check`.
 
 ## Requirement, gap, exception
 
@@ -106,7 +207,8 @@ vocabulary is an error, and `kilagen check` lists the ids it does know.
 | `iso_27001` | ISO/IEC 27001:2022 | 93 Annex A controls |
 | `soc2` | SOC 2 Trust Services Criteria | 38 criteria: 33 Common Criteria plus A1 and C1 |
 | `iso_27017` | ISO/IEC 27017:2015 | the 7 cloud-specific CLD controls |
-| `pci_dss_4_0_1` | PCI DSS v4.0.1 | the 12 top-level requirements |
+| `pci_dss_4_0_1` | PCI DSS v4.0.1 | the 12 top-level requirements, each with its sections (10.1 to 10.7) |
+| `pci_dss_4_0_1_a1` | PCI DSS v4.0.1 Appendix A1 | A1, with A1.1 and A1.2: multi-tenant service providers only |
 | `cis_v8` | CIS Critical Security Controls v8 | the 18 top-level Controls |
 | `hipaa_security` | HIPAA Security Rule | the 22 standards of 45 CFR Part 164 Subpart C |
 | `iso_27018` | ISO/IEC 27018:2019 | 25 Annex A controls |
@@ -115,6 +217,18 @@ Each file records its own granularity, because the denominator is half of any
 coverage figure. **The id is the edition**: when a publisher issues a new one it
 becomes a new id, never an edit of an existing list — a coverage figure someone
 published must not move underneath them.
+
+A clause may carry its **sections**, one level beneath it: `pci_dss_4_0_1`
+ships 10.1 to 10.7 under 10, and the same for the other eleven. A requirement
+maps to a section to say which part of the clause it answers, or to the clause
+itself as before. The sections never enter the denominator: a clause is mapped
+when it, or any of its sections, is, and its row in Compliance shows which
+sections are reached. Adding sections to an edition therefore moves no figure.
+
+```yaml
+    frameworks:
+      pci_dss_4_0_1: ["10.4"]     # counts towards requirement 10
+```
 
 ### Overriding one, or adding your own
 

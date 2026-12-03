@@ -37,6 +37,7 @@ from .keel_lib import (
     extract_frontmatter,
     get_warnings,
     load_config,
+    load_framework_sections,
     load_framework_vocab,
     reset_warnings,
     scan_documents,
@@ -96,6 +97,53 @@ def _branch_errors(error, fm: dict) -> list:
         return [e for e in (error.context or [])
                 if list(e.schema_path)[:1] == [index] and list(e.path)[:1] != ["type"]]
     return []
+
+
+# What a heading among a standard's requirements may not carry. A `text`
+# is not among them: with one, the entry is a requirement that has a title.
+_NOT_ON_A_HEADING = ("frameworks", "evidence", "how_demonstrated")
+
+
+def _at(data, path):
+    """The value at a jsonschema error path inside the frontmatter, or None."""
+    for step in path:
+        try:
+            data = data[step]
+        except (KeyError, IndexError, TypeError):
+            return None
+    return data
+
+
+def _message(error, fm: dict | None = None) -> str:
+    """The error's message, reworded where jsonschema's says nothing useful.
+
+    A field a schema forbids outright (``false``) reports as "False schema does
+    not allow 'B'": the value, not the field, and not why. The only such rule
+    today is what an entry of a standard's requirements may not carry, so the
+    entry itself says which rule it broke: a heading (a title and no text)
+    carries no mapping or proof, and a requirement carries no ``implements``.
+    """
+    if error.schema is False:
+        path = list(error.path)
+        if "requirements" in [str(p) for p in path] and fm is not None:
+            index = max(i for i, p in enumerate(path) if isinstance(p, int)) if any(
+                isinstance(p, int) for p in path) else None
+            entry = _at(fm, path[:index + 1]) if index is not None else None
+            if isinstance(entry, dict) and entry.get("title") and "text" not in entry:
+                names = [k for k in _NOT_ON_A_HEADING if k in entry] or ["this field"]
+                return (", ".join(f"'{n}'" for n in names) + " is not allowed on a heading — an "
+                        "entry with a title and no text groups the requirements under it, and "
+                        "carries no frameworks, evidence or how_demonstrated; give it a text to "
+                        "make it a requirement with a title")
+            if isinstance(entry, dict) and "implements" in entry:
+                return ("'implements' is not allowed on a requirement — a standard implements a "
+                        "policy objective as a whole, or through one of its headings")
+        return "this field is not allowed here"
+    if (error.validator == "required" and "'text'" in error.message
+            and "requirements" in [str(p) for p in error.path]):
+        return ("an entry needs a 'text' (a requirement) or a 'title' (a heading over the "
+                "requirements under it)")
+    return error.message
 
 
 def _fields_allowed_for(schema: dict, doc_type: str) -> set:
@@ -162,7 +210,7 @@ def validate_documents(fm_schema: dict) -> list[str]:
                 if narrowed:
                     for sub in narrowed:
                         field = ".".join(str(p) for p in sub.path) or "(document)"
-                        errors.append(f"  {rel}: {field}: {sub.message}")
+                        errors.append(f"  {rel}: {field}: {_message(sub, fm)}")
                     continue
                 errors.append(f"  {rel}: 'type: {fm.get('type')}' is not a known document type")
                 continue
@@ -183,7 +231,7 @@ def validate_documents(fm_schema: dict) -> list[str]:
                 )
                 continue
             field = ".".join(str(p) for p in error.path) or "(document)"
-            errors.append(f"  {rel}: {field}: {error.message}")
+            errors.append(f"  {rel}: {field}: {_message(error, fm)}")
     return errors
 
 
@@ -277,6 +325,7 @@ _VOCABULARIES = (
     ("model/domains.yml", "model-domains.schema.json", True),
     ("model/capabilities.yml", "model-capabilities.schema.json", True),
     ("model/systems.yml", "model-systems.schema.json", False),
+    ("model/scopes.yml", "model-scopes.schema.json", False),
     ("model/risk-taxonomy.yml", "model-risk-taxonomy.schema.json", False),
     ("model/evidence.yml", "model-evidence.schema.json", False),
     ("model/evidence-state.yml", "model-evidence-state.schema.json", False),
@@ -393,6 +442,25 @@ def validate_framework_vocab(schema: dict) -> list[str]:
         shipped = path.parent == keel_lib.SHIPPED_FRAMEWORKS
         where = f"keel/content/frameworks/{path.name}" if shipped else f"program/model/frameworks/{path.name}"
         errors.extend(_schema_errors(data, schema, where))
+        errors.extend(_section_errors(path, where))
+    return errors
+
+
+def _section_errors(path, where: str) -> list[str]:
+    """A section's ref starts with its clause's ref and a dot, and none repeats."""
+    parsed = keel_lib._parse_framework_file(path)
+    if not parsed:
+        return []
+    errors: list[str] = []
+    seen = set(parsed["refs"])
+    for clause, sections in parsed["sections"].items():
+        for ref in sections:
+            if not ref.startswith(clause + "."):
+                errors.append(f"  {where}: section '{ref}' is under clause '{clause}' "
+                              f"but its ref does not start with '{clause}.'")
+            if ref in seen:
+                errors.append(f"  {where}: '{ref}' appears twice")
+            seen.add(ref)
     return errors
 
 
@@ -465,6 +533,9 @@ def validate_framework_coverage_refs() -> list[str]:
     """
     config_ids = set(config_framework_ids(load_config()))
     vocab = load_framework_vocab()
+    # A section (10.4) is as good a target as its clause (10).
+    for fw_id, by_clause in load_framework_sections().items():
+        vocab[fw_id] = list(vocab.get(fw_id, [])) + [s for refs in by_clause.values() for s in refs]
     errors: list[str] = []
     for r in scan_framework_mappings(scan_documents()):
         fw, clause = r["fw"], r["clause"]

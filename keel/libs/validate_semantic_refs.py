@@ -6,6 +6,8 @@ it names actually exists:
 
   1. Facets (``domains``, ``capabilities``, ``systems``) resolve to the closed
      vocabularies in ``program/model/``.
+     A requirement's or a heading's ``scope`` resolves to ``scopes.yml`` and
+     never contradicts the heading above it.
   2. The vocabularies are internally coherent — a capability's id is namespaced
      under a domain that exists, and agrees with its own ``domain:``. No two
      entries of the evidence catalog share an id, none carries a period in
@@ -14,12 +16,17 @@ it names actually exists:
   3. Every id in ``related``, ``supersedes`` and ``excepted_by`` resolves to
      a document that exists.
   4. Every role reference (``owner``, ``approved_by``, ``reviewed_by``,
-     ``requested_by``, ``reports_to``) resolves to a role document.
+     ``requested_by``, ``reports_to``, and the ``approved_by`` of each
+     ``history`` entry) resolves to a role document.
   5. A gap's or an exception's ``requirement:`` resolves to a requirement that
      really exists inside that standard.
+     A standard's or a heading's ``implements`` resolves to an objective of
+     a policy, and no policy numbers an objective twice.
   6. Every ``publish:`` value names a destination declared in ``publish.yml``,
      and every default is keyed by a real document type.
   7. Write-once dates are ordered, and no document closes before it opened.
+     A revision table (``history``) starts at the document's own version,
+     newest first, and its dates never go back.
   8. ``program/`` holds no binaries — the repository is the record, and
      evidence lives behind a link.
 
@@ -40,8 +47,12 @@ from .keel_lib import (
     load_model,
     load_publish,
     model_ids,
+    heading_above,
+    implements_of,
+    objective_index,
     periods_in_id,
     requirement_index,
+    requirement_order,
     reset_warnings,
     scan_documents,
     type_of_id,
@@ -82,6 +93,72 @@ def check_facets(documents: list[dict], model: dict) -> list[str]:
                         f"  {doc['path']}: {facet}: '{value}' is not in "
                         f"program/model/{facet}.yml"
                     )
+    return errors
+
+
+def check_scopes(documents: list[dict], model: dict) -> list[str]:
+    """A requirement's or a heading's ``scope`` is in scopes.yml, and agrees with its heading.
+
+    The file is optional, like systems.yml: a program with no scoped
+    requirement needs none. An entry under a scoped heading that declares a
+    different scope is refused: the heading says everything under it applies
+    there, and the entry would say otherwise.
+    """
+    known = model_ids(model)["scopes"]
+    errors: list[str] = []
+    for doc in documents:
+        if doc.get("type") != "standard":
+            continue
+        entries = [e for e in doc.get("requirements") or [] if isinstance(e, dict) and "ref" in e]
+        for entry in entries:
+            scope = entry.get("scope")
+            if not isinstance(scope, str):
+                continue
+            where = f"{doc['path']}: requirement {entry['ref']}"
+            if scope not in known:
+                errors.append(f"  {where}: scope '{scope}' is not in program/model/scopes.yml")
+            heading = heading_above(entries, entry["ref"], has="scope")
+            if heading is not None and heading.get("scope") != scope:
+                errors.append(
+                    f"  {where}: scope '{scope}' contradicts its heading {heading['ref']}, "
+                    f"which covers it with '{heading['scope']}'")
+    return errors
+
+
+def check_objectives(documents: list[dict]) -> list[str]:
+    """A policy numbers its objectives once, and every ``implements`` resolves to one."""
+    errors: list[str] = []
+    for doc in documents:
+        if doc.get("type") != "policy":
+            continue
+        seen: set[str] = set()
+        for obj in doc.get("objectives") or []:
+            ref = str(obj.get("ref")) if isinstance(obj, dict) else None
+            if ref in seen:
+                errors.append(f"  {doc['path']}: objective {ref} is numbered twice")
+            seen.add(ref)
+    objectives = objective_index(documents)
+    by_id = {d.get("id"): d for d in documents}
+    for doc in documents:
+        if doc.get("type") != "standard":
+            continue
+        where = [("", doc.get("implements"))]
+        where += [(f" heading {e['ref']}", e.get("implements"))
+                  for e in doc.get("requirements") or []
+                  if isinstance(e, dict) and "ref" in e and e.get("implements")]
+        for label, value in where:
+            for target in implements_of(value):
+                if target in objectives:
+                    continue
+                policy_id = target.split("#", 1)[0]
+                policy = by_id.get(policy_id)
+                if policy is None:
+                    why = f"there is no document '{policy_id}'"
+                elif policy.get("type") != "policy":
+                    why = f"'{policy_id}' is a {policy.get('type')}, not a policy"
+                else:
+                    why = f"'{policy_id}' has no objective {target.split('#', 1)[1]}"
+                errors.append(f"  {doc['path']}:{label} implements '{target}', but {why}")
     return errors
 
 
@@ -213,12 +290,76 @@ def check_roles(documents: list[dict]) -> list[str]:
             value = doc.get(field) or []
             if isinstance(value, list):
                 refs.extend((field, v) for v in value)
+        # Who approved each revision is a role like any other approver.
+        for index, entry in enumerate(doc.get("history") or []):
+            if isinstance(entry, dict) and isinstance(entry.get("approved_by"), list):
+                refs.extend((f"history[{index}].approved_by", v) for v in entry["approved_by"])
         for field, ref in refs:
             if isinstance(ref, str) and ref not in roles:
                 errors.append(
                     f"  {doc['path']}: {field}: '{ref}' resolves to no role in program/roles/"
                 )
     return errors
+
+
+def check_history(documents: list[dict]) -> list[str]:
+    """A revision table has to agree with the document it sits in.
+
+    The first entry is the version the document says it is, and the dates do
+    not go back as the table goes down. A table that starts at another version
+    describes some other document; one whose dates jump back was edited out of
+    order, and an auditor reading it cannot tell which version was approved
+    when.
+    """
+    errors: list[str] = []
+    for doc in documents:
+        history = doc.get("history")
+        if not isinstance(history, list) or not history:
+            continue
+        entries = [e for e in history if isinstance(e, dict)]
+        if not entries:
+            continue
+        version = doc.get("version")
+        top = entries[0].get("version")
+        if not version:
+            errors.append(f"  {doc['path']}: history: the document has a revision table "
+                          f"but no version; its first entry says '{top}'")
+        elif str(top) != str(version):
+            errors.append(f"  {doc['path']}: history: the first entry is version '{top}', "
+                          f"but the document is version '{version}' — the newest entry goes on top")
+        for newer, older in zip(entries, entries[1:]):
+            a, b = str(newer.get("date") or ""), str(older.get("date") or "")
+            if a and b and a < b:
+                errors.append(f"  {doc['path']}: history: version '{newer.get('version')}' "
+                              f"({a}) is dated before the entry below it, version "
+                              f"'{older.get('version')}' ({b}) — newest first, dates never go back")
+    return errors
+
+
+# Deeper than this, a clause belongs in the text of its parent, as a list.
+_MAX_REF_DEPTH = 3
+
+
+def note_deep_refs(documents: list[dict]) -> list[str]:
+    """Requirements numbered deeper than three levels: a note, never a failure.
+
+    ``3.1.2.4`` is usually one point of a list that ``3.1.2`` introduces. As
+    its own requirement it can be mapped and filed against on its own, which
+    is rarely what anybody means; as a list inside the text of 3.1.2, it reads
+    the way the original did. It is advice, so it is reported and passes.
+    """
+    notes: list[str] = []
+    for doc in documents:
+        if doc.get("type") != "standard":
+            continue
+        for req in doc.get("requirements") or []:
+            if not isinstance(req, dict):
+                continue
+            ref = str(req.get("ref", ""))
+            if ref.count(".") + 1 > _MAX_REF_DEPTH:
+                notes.append(f"  {doc['path']}: {ref} is {ref.count('.') + 1} levels deep — "
+                             "deeper clauses read better as a list in the text of their parent")
+    return notes
 
 
 def check_requirements(documents: list[dict]) -> list[str]:
@@ -242,7 +383,8 @@ def check_requirements(documents: list[dict]) -> list[str]:
             continue
         if ref not in index:
             std_id = match.group(1)
-            known = sorted(k.split("#", 1)[1] for k in index if k.startswith(std_id + "#"))
+            known = [k.split("#", 1)[1] for k in sorted(
+                (k for k in index if k.startswith(std_id + "#")), key=requirement_order)]
             detail = f"{std_id} has {', '.join(known)}" if known else f"{std_id} has no requirements, or does not exist"
             errors.append(f"  {doc['path']}: requirement: '{ref}' resolves to nothing — {detail}")
     return errors
@@ -411,12 +553,15 @@ def main() -> int:
     groups = (
         ("Facet references", check_facets(documents, model)),
         ("Vocabulary coherence", check_vocabulary_coherence(model)),
+        ("Requirement scopes", check_scopes(documents, model)),
         ("Evidence catalog", check_evidence_catalog(documents, model)),
         ("Document relations", check_relations(documents)),
         ("Role references", check_roles(documents)),
         ("Requirement references", check_requirements(documents)),
+        ("Policy objectives", check_objectives(documents)),
         ("Publishing contract", check_publishing(documents, publish)),
         ("Date ordering", check_dates(documents)),
+        ("Revision history", check_history(documents)),
         ("Risk taxonomy references", check_risk_taxonomy(documents, model)),
         ("Binaries in program/", check_no_binaries()),
     )
@@ -424,6 +569,13 @@ def main() -> int:
     print(f"Checking {len(documents)} documents...")
     total = sum(len(errs) for _, errs in groups)
     warnings = get_warnings()
+
+    notes = note_deep_refs(documents)
+    if notes:
+        print(f"\nNotes — {len(notes)} requirement(s) numbered deeper than "
+              f"{_MAX_REF_DEPTH} levels. These do not fail:")
+        for line in notes:
+            print(line)
 
     if total or warnings:
         print(f"\n{'=' * 60}")

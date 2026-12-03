@@ -1,6 +1,9 @@
 import { mk, mkClickable } from './dom.js';
 import { safeUrl } from './security.js';
 import { fwLabel } from './constants.js';
+import { renderReqText } from './parsers.js';
+import { scopeById } from './state.js';
+import { objectiveLink, implementsOf } from './doclink.js';
 import { evidenceState, evidenceStateInfo, expiresOn } from './evidence.js';
 
 /* One requirement, laid out as the record it is.
@@ -118,7 +121,7 @@ export function mkRecordRow(label, value, cls) {
  * @param {string} text What the requirement says.
  * @param {Array<Node>} [badges] What stands against it.
  */
-export function mkRecordHead(ref, key, text, badges) {
+export function mkRecordHead(ref, key, text, badges, title) {
   const head = mk('div', 'req-head');
 
   const marker = mk('button', 'req-ref');
@@ -137,7 +140,10 @@ export function mkRecordHead(ref, key, text, badges) {
   });
   head.appendChild(marker);
 
-  head.appendChild(mk('p', 'req-text', String(text || '').trim()));
+  const body = renderReqText(text, 'req-text', key);
+  /* A clause with a title of its own carries it wherever its text is read alone. */
+  if (title) body.insertBefore(mk('div', 'req-title', String(title)), body.firstChild);
+  head.appendChild(body);
   if (badges && badges.length) {
     const row = mk('div', 'req-badges');
     badges.forEach(function(badge) { row.appendChild(badge); });
@@ -147,6 +153,46 @@ export function mkRecordHead(ref, key, text, badges) {
 }
 
 export function mkRecord() { return mk('div', 'req-record'); }
+
+/* The policy objectives a heading implements, each going to its policy. */
+export function mkImplementsTag(value) {
+  const keys = implementsOf(value);
+  if (!keys.length) return null;
+  const tag = mk('span', 'req-implements');
+  tag.appendChild(mk('span', 'req-implements-label', 'Implements'));
+  keys.forEach(function(key) { tag.appendChild(objectiveLink(key)); });
+  return tag;
+}
+
+/* Where a requirement applies, when not everywhere. A word, not a colour: it
+   is printed too, and a requirement that binds only the cardholder data
+   environment must not read as binding the whole company. */
+export function mkScopeTag(scopeId) {
+  if (!scopeId) return null;
+  const scope = scopeById(String(scopeId));
+  const tag = mk('span', 'req-scope', scope.name || scope.id);
+  tag.title = 'Applies to: ' + (scope.name || scope.id)
+    + (scope.description ? ' \u2014 ' + scope.description : '');
+  return tag;
+}
+
+/* A heading among the requirements: its number and its title, set apart from
+   the records under it. It groups them and is nothing else.
+
+   A requirement with a title passes `titleOnly`: its record follows at once
+   and carries the number and the scope, so the heading carries the title
+   alone rather than say them twice. */
+export function mkReqHeading(req, opts) {
+  const titleOnly = !!(opts && opts.titleOnly);
+  const head = mk('h2', 'req-heading');
+  if (!titleOnly) head.appendChild(mk('span', 'req-heading-ref', String(req.ref || '')));
+  head.appendChild(mk('span', 'req-heading-title', String(req.title || '')));
+  const scope = titleOnly ? null : mkScopeTag(req.scope);
+  if (scope) head.appendChild(scope);
+  const impl = mkImplementsTag(req.implements);
+  if (impl) head.appendChild(impl);
+  return head;
+}
 
 /* Where a clause reference goes when it is clicked: the framework, already
    narrowed to the standard that answers it. */

@@ -17,8 +17,12 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
+      # The whole history, not the default single commit: the history check
+      # reads every document as it is on the base branch.
       - name: Checkout
         uses: actions/checkout@v4.3.1
+        with:
+          fetch-depth: 0
 
       - name: Setup Python
         uses: actions/setup-python@v5.6.0
@@ -63,6 +67,13 @@ jobs:
 
       - name: Validate frontmatter, layout, vocabularies and framework references
         run: kilagen check frontmatter
+
+      # A revision table only grows: a new version or review adds an entry on
+      # top and no existing entry is edited. It compares with the pull
+      # request's base, which kilagen reads from GITHUB_BASE_REF; on a manual
+      # run there is no base, and the check says it skipped.
+      - name: Check that revision tables only grew
+        run: kilagen check history
 
       # Checks on this program's own content, in tests/. They skip the areas
       # that have no content yet, so they are useful from day one.

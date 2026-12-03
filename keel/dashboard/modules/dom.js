@@ -264,26 +264,48 @@ export function mkSegmentMeter(filled, total, color, label) {
  * Only h2 and h3 fold. An h1 is the document, and folding it would hide
  * everything; anything deeper is inside a section that already folds.
  */
-export function makeCollapsible(body, container) {
+export function makeCollapsible(body, container, opts) {
+  const options = opts || {};
   const headings = Array.from(body.querySelectorAll('h2, h3'));
-  if (headings.length < 2) return null;
+  /* A section that must start closed (History) is collapsible even when it
+     is the only one: shown open, it would be the first thing anybody reads. */
+  if (headings.length < 2 && !options.closed) return null;
+  /* The section that opens is the first one that is not held closed, and
+     any the caller holds open besides it (a standard's requirements). */
+  const firstOpen = headings.findIndex(function(h) { return h !== options.closed; });
+  const heldOpen = options.open || [];
 
   const sections = [];
   headings.forEach(function(heading, index) {
     const section = document.createElement('div');
     section.className = 'doc-section-body';
+    /* A `###` folds inside its `##`, not beside it: an h2 gathers everything
+       up to the next h2, its h3s included, and each h3 then gathers what is
+       under it inside that section. The section held closed (History) takes
+       only the nodes it brought (`closedTakes`): the body's opening text and
+       a body that opens on an h3 stay outside it, in view. */
+    const stop = heading.tagName === 'H2' && heading !== options.closed ? /^H[12]$/ : /^H[123]$/;
+    const own = heading === options.closed && options.closedTakes ? options.closedTakes : null;
     let node = heading.nextSibling;
-    while (node && !(node.nodeType === 1 && /^H[123]$/.test(node.tagName))) {
+    while (node && !(node.nodeType === 1 && stop.test(node.tagName))
+           && (!own || own.indexOf(node) !== -1)) {
       const next = node.nextSibling;
       section.appendChild(node);
       node = next;
     }
+    /* Inside a section already, directly or through a group (a standard's
+       requirement under its title). */
+    const nested = !!(heading.parentNode && heading.parentNode.closest
+      && heading.parentNode.closest('.doc-section-body'));
     heading.after(section);
     heading.classList.add('doc-section-head');
+    if (nested) heading.classList.add('doc-section-head-nested');
     heading.setAttribute('role', 'button');
     heading.setAttribute('tabindex', '0');
 
-    const open = index === 0;
+    /* Only the top level starts folded: opening a section shows all of it,
+       and its subsections fold from there. */
+    const open = nested || index === firstOpen || heldOpen.indexOf(heading) !== -1;
     heading.setAttribute('aria-expanded', open ? 'true' : 'false');
     section.hidden = !open;
 

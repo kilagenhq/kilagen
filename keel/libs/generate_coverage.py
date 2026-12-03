@@ -22,6 +22,7 @@ from .keel_lib import (
     is_live_exception,
     is_open_gap,
     requirement_index,
+    requirement_order,
     scan_framework_mappings,
 )
 
@@ -52,17 +53,25 @@ def build_requirement_state(documents: list[dict]) -> dict[str, dict]:
     return state
 
 
-def build_coverage(config: dict, documents: list[dict], vocab: dict[str, list[str]]) -> dict:
+def build_coverage(config: dict, documents: list[dict], vocab: dict[str, list[str]],
+                   sections: dict[str, dict[str, list[str]]] | None = None) -> dict:
     """Classify every in-scope clause and attach what stands against it.
 
     A framework is covered only when it is both in scope (declared in
     ``config.yml``) and has a clause vocabulary; one without a vocabulary is
     skipped rather than flattered by a shrunken denominator.
 
+    A clause with sections (10.1 to 10.7 under 10) is mapped when a
+    requirement maps to it or to any of its sections; its ``requirements`` are
+    all of them, and ``sections`` says which section each mapping reached.
+    The sections are never counted on their own: the denominator is the
+    clause list, as the framework file states it.
+
     Returns:
-        ``{framework_id: {clause_ref: {coverage, requirements, gaps, exceptions}}}``,
+        ``{framework_id: {clause_ref: {coverage, requirements, gaps, exceptions[, sections]}}}``,
         clauses sorted lexicographically for stable diffs.
     """
+    sections = sections or {}
     state = build_requirement_state(documents)
 
     inbound: dict[str, dict[str, list[str]]] = {}
@@ -81,17 +90,23 @@ def build_coverage(config: dict, documents: list[dict], vocab: dict[str, list[st
             # loading rather than before.
             continue
         mapped = inbound.get(fw_id, {})
+        below = sections.get(fw_id, {})
         entries: dict[str, dict] = {}
         for ref in sorted(set(clauses)):
-            requirements = sorted(set(mapped.get(ref, [])))
+            parts = {s: sorted(set(mapped.get(s, [])), key=requirement_order) for s in below.get(ref, [])}
+            requirements = sorted(set(mapped.get(ref, [])).union(*parts.values()), key=requirement_order)
             if not requirements:
                 entries[ref] = {"coverage": "unmapped", "posture": "not-assessed",
                                 "requirements": [], "gaps": [], "exceptions": []}
-                continue
-            gaps = sorted({g for key in requirements for g in state.get(key, {}).get("gaps", [])})
-            exceptions = sorted({e for key in requirements for e in state.get(key, {}).get("exceptions", [])})
-            entries[ref] = {"coverage": "mapped", "requirements": requirements,
-                            "gaps": gaps, "exceptions": exceptions}
+            else:
+                gaps = sorted({g for key in requirements for g in state.get(key, {}).get("gaps", [])})
+                exceptions = sorted({e for key in requirements for e in state.get(key, {}).get("exceptions", [])})
+                entries[ref] = {"coverage": "mapped", "requirements": requirements,
+                                "gaps": gaps, "exceptions": exceptions}
+            if parts:
+                entries[ref]["sections"] = {
+                    s: {"coverage": "mapped" if keys else "unmapped", "requirements": keys}
+                    for s, keys in parts.items()}
         coverage[fw_id] = entries
 
     return coverage

@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kilagen.com/schemas/model-scopes.schema.json",
+  "title": "Kilagen scope vocabulary",
+  "description": "program/model/scopes.yml — the closed vocabulary a requirement's scope: is validated against. A scope says where a requirement applies when it does not apply everywhere (the cardholder data environment, production). Optional: a program with no scoped requirement needs no file.",
+  "type": "object",
+  "properties": {
+    "scopes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "scopes"
+  ],
+  "additionalProperties": false
+}

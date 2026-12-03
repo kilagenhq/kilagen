@@ -1,9 +1,9 @@
 import { mk, mkEmpty, formatRoles } from '../dom.js';
-import { state, docById, isOpenGap, isLiveException } from '../state.js';
+import { state, docById, isOpenGap, isLiveException, isHeading, compareRefs } from '../state.js';
 import { go, setActiveView, setBread, mainEl, hideRightPanel } from '../nav.js';
 import { fwLabel, BINDING_NOTE, today } from '../constants.js';
 import { evidenceOf, provenTally } from '../evidence.js';
-import { mkRecord, mkRecordHead, mkRecordRow, mkEvidenceEntry } from '../requirement.js';
+import { mkRecord, mkRecordHead, mkRecordRow, mkEvidenceEntry, mkScopeTag } from '../requirement.js';
 
 /* The audit pack: one framework, one page, printable.
  *
@@ -74,14 +74,15 @@ function requirementBlock(container, ref) {
 
   const standard = docById(entry.standard);
   const requirement = standard && (standard.requirements || [])
-    .find(function(r) { return entry.ref && String(r.ref) === String(entry.ref); });
+    .find(function(r) { return !isHeading(r) && entry.ref && String(r.ref) === String(entry.ref); });
 
   const record = mkRecord();
   record.classList.add('audit-req');
-  record.appendChild(mkRecordHead(String(entry.ref || ref), ref, entry.text));
 
   /* Which document this came from, and whether anybody has looked at it
-     lately — the two things an auditor asks before reading the requirement. */
+     lately — the two things an auditor asks before reading the requirement.
+     It goes first: under a clause of the framework, a bare "4.4" reads as
+     the framework's own number, not the standard's. */
   const source = mk('div', 'audit-req-source');
   const title = mk('span', 'audit-req-standard',
     (standard && standard.title) ? standard.title : entry.standard);
@@ -93,7 +94,9 @@ function requirementBlock(container, ref) {
   if (standard && standard.last_reviewed) {
     source.appendChild(mk('span', '', 'last reviewed ' + standard.last_reviewed));
   }
-  record.appendChild(mkRecordRow('From', source));
+  record.appendChild(source);
+  const scope = mkScopeTag(entry.scope);
+  record.appendChild(mkRecordHead(String(entry.ref || ref), ref, entry.text, scope ? [scope] : null, entry.title));
 
   /* What an auditor asks in two moves: how do you show it, then show me. */
   const how = requirement && requirement.how_demonstrated;
@@ -185,10 +188,12 @@ export function renderAudit(fw) {
   const refs = Object.keys(clauses);
   const names = {};
   const m = (state.frameworks && state.frameworks[fw]) || {};
-  (m.groups || []).forEach(function(g) {
-    (g.clauses || []).forEach(function(c) { names[c.ref] = c; });
-  });
-  (m.clauses || []).forEach(function(c) { names[c.ref] = c; });
+  const nameClause = function(c) {
+    names[c.ref] = c;
+    (c.sections || []).forEach(function(s) { names[s.ref] = s; });
+  };
+  (m.groups || []).forEach(function(g) { (g.clauses || []).forEach(nameClause); });
+  (m.clauses || []).forEach(nameClause);
 
   refs.forEach(function(ref) {
     const entry = clauses[ref];
@@ -202,13 +207,30 @@ export function renderAudit(fw) {
     if (named && named.description) {
       section.appendChild(mk('p', 'audit-clause-desc', String(named.description).trim()));
     }
+    /* The level an assessor asks for evidence by: which section of the clause
+       each requirement below answers, and which sections nothing answers. */
+    const parts = Object.keys(entry.sections || {});
+    if (parts.length) {
+      parts.sort(function(a, b) { return a.localeCompare(b, undefined, { numeric: true }); });
+      const list = mk('ul', 'audit-clause-sections');
+      parts.forEach(function(part) {
+        const sec = entry.sections[part];
+        const item = mk('li', sec.coverage === 'mapped' ? 'audit-section-mapped' : 'audit-section-unmapped');
+        item.appendChild(mk('span', 'audit-section-ref', part));
+        if (names[part] && names[part].name) item.appendChild(mk('span', 'audit-section-name', names[part].name));
+        item.appendChild(mk('span', 'audit-section-by', sec.coverage === 'mapped'
+          ? (sec.requirements || []).slice().sort(compareRefs).join(', ') : 'nothing maps to this section'));
+        list.appendChild(item);
+      });
+      section.appendChild(list);
+    }
 
     const requirements = entry.requirements || [];
     if (!requirements.length) {
       section.appendChild(mk('div', 'audit-unmapped',
         'No requirement in this program maps to this clause.'));
     } else {
-      requirements.forEach(function(ref_) { requirementBlock(section, ref_); });
+      requirements.slice().sort(compareRefs).forEach(function(ref_) { requirementBlock(section, ref_); });
     }
 
     (entry.gaps || []).filter(function(id) {

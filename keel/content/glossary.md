@@ -48,7 +48,26 @@ and who uses it is the estate's truth, not this repository's.
 
 **Requirement.** A numbered item inside a standard, addressable as
 `<standard-id>#<ref>`. Framework clauses map to it; gaps and exceptions are
-filed against it.
+filed against it. Its text is markdown, so a list inside it stays a list.
+
+**Objective.** A numbered statement of intent in a policy's `objectives`,
+addressable as `<policy-id>#<ref>`. A standard implements it with
+`implements:`, as a whole or through one of its headings.
+
+**Heading.** An entry of a standard's `requirements` with a `title` and no
+`text`: the title over the requirements numbered under it. Not a requirement:
+nothing maps to it, proves it or is filed against it. An entry with a `title`
+and a `text` is a requirement whose clause has a title: drawn like a heading,
+with its text under it, and counted, mapped and proven like any requirement.
+
+**Scope (of a requirement).** Where a requirement applies when it does not
+apply everywhere, as an id from `program/model/scopes.yml` (`cde`). On a
+heading it covers the requirements numbered under it. Not to be confused with a
+framework being *in scope*, which is `config.yml`.
+
+**Section (of a clause).** A level beneath a framework clause, such as 10.4
+under PCI DSS 10. A requirement may map to it; it counts towards its clause
+and never on its own.
 
 **Lens.** A computed projection of the same documents for one audience —
 Program, Domains, Compliance (with Evidence), Schedule, Doc. The repository is
@@ -65,6 +84,20 @@ mutable status would otherwise mirror a truth the tracker owns.
 is met. Declared once in `program/model/evidence.yml`, with an id and the
 folder where it is kept; a requirement points at it by id. The record lives
 here; the bulk does not, and no binary is committed.
+
+**Source of truth.** `source_of_truth:` on a document: the original lives
+elsewhere and still rules; the document here is a record of it, and the
+dashboard says so in a banner.
+
+**Migrated from.** `migrated_from:` on a document: the original it was brought
+over from, with the day. The opposite of a source of truth: after the
+migration the copy here rules, so there is no banner, only a row under Source.
+
+**History.** `history:` on a document: its revision and approval table,
+newest first, each entry a version, a day, what changed and, when there was
+one, who approved it. Kept by hand in the frontmatter because git cannot give
+it — an approval is not a commit. The top entry is the document's `version`,
+and a table only grows: a new version or review adds an entry on top.
 
 **Evidence state.** `program/model/evidence-state.yml`: the day each evidence
 was last collected, keyed by its id. The only part of evidence that changes

@@ -1,5 +1,5 @@
 import { mk, mkClickable } from './dom.js';
-import { docById } from './state.js';
+import { docById, state } from './state.js';
 import { go } from './nav.js';
 
 /* Ways to point at a document.
@@ -12,18 +12,49 @@ import { go } from './nav.js';
  */
 
 /* A bare id, in the panel's voice. An id nobody can resolve says so rather
-   than pretending to be a link. */
-export function idLink(id) {
+   than pretending to be a link. `byTitle` shows the document's title instead,
+   with the id on hover: for prose, where a reader wants the name. */
+export function idLink(id, byTitle) {
   const fm = docById(id);
-  const el = mk('span', 'id-link', id);
+  const named = byTitle && fm && fm.title;
+  const el = mk('span', 'id-link', named ? String(fm.title) : id);
   if (fm) {
-    el.title = fm.title || '';
+    el.title = named ? id : (fm.title || '');
     mkClickable(el, function(e) { go('doc/' + fm.path, e); });
   } else {
     el.classList.add('id-link-missing');
     el.title = 'No document with this id';
   }
   return el;
+}
+
+/* An objective of a policy, `pol-x#3`: named by its policy and number
+   ("Information Security Policy, objective 3"), going to the policy, with the
+   reference and the objective's text on hover. The text itself would wrap
+   beside a heading; the id says nothing to a reader. One that does not
+   resolve shows the reference as written, and says so. */
+export function objectiveLink(key) {
+  const objective = state.objectives && state.objectives[key];
+  const fm = docById(String(key).split('#')[0]);
+  const named = fm && objective;
+  const el = mk('span', 'id-link objective-link', named
+    ? (fm.title || fm.id) + ', objective ' + String(key).split('#')[1]
+    : String(key));
+  if (named) {
+    /* A tooltip is plain text: markdown emphasis would show as asterisks. */
+    el.title = String(key) + ' \u2014 ' + String(objective.text || '').replace(/\*\*|__|`/g, '').trim();
+    mkClickable(el, function(e) { go('doc/' + fm.path, e); });
+  } else {
+    el.classList.add('id-link-missing');
+    el.title = 'No policy objective with this reference';
+  }
+  return el;
+}
+
+/* `implements`, written as one reference or a list of them, as a list. */
+export function implementsOf(value) {
+  if (typeof value === 'string') return [value];
+  return Array.isArray(value) ? value.filter(function(v) { return typeof v === 'string'; }) : [];
 }
 
 /* A pill, optionally one that goes somewhere. */

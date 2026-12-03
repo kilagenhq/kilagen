@@ -11,6 +11,7 @@ from kilagen.libs.keel_lib import (
     load_config,
     load_framework_vocab,
     requirement_index,
+    requirement_order,
     scan_framework_mappings,
 )
 from tests.support import ProgramTestCase
@@ -43,6 +44,20 @@ class CoverageTests(ProgramTestCase):
     def test_a_clause_names_the_requirements_that_cover_it(self):
         self.assertEqual(self.coverage()["pci_dss"]["8"]["requirements"],
                          ["std-access-control#1.2"])
+
+    def test_a_clause_lists_its_requirements_by_number_not_as_text(self):
+        # 1.10 after 1.2, as a reader counts: sorted as text it came first.
+        self.edit("standards/std-access-control.md", '''      pci_dss: ["8"]
+---''', '''      pci_dss: ["8"]
+  - ref: "1.10"
+    text: Accounts are reviewed every quarter.
+    frameworks:
+      pci_dss: ["8"]
+---''')
+        self.assertEqual(self.coverage()["pci_dss"]["8"]["requirements"],
+                         ["std-access-control#1.2", "std-access-control#1.10"])
+        self.assertLess(requirement_order("std-a#3.1.2"), requirement_order("std-a#3.1.10"))
+        self.assertLess(requirement_order("std-a#9"), requirement_order("std-b#1"))
 
     def test_an_unmapped_clause_asserts_only_that_it_was_not_assessed(self):
         self.assertEqual(self.coverage()["pci_dss"]["9"]["posture"], "not-assessed")

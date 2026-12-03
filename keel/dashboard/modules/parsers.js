@@ -1,3 +1,7 @@
+import { state } from './state.js';
+import { hookLinks } from './security.js';
+import { go } from './nav.js';
+
 const marked = window.marked;
 const DOMPurify = window.DOMPurify;
 const jsyaml = window.jsyaml;
@@ -25,14 +29,43 @@ if (!missingLibraries.length) DOMPurify.addHook('afterSanitizeAttributes', funct
 
 export function renderMd(md) { return DOMPurify.sanitize(marked.parse(md), purCfg); }
 
+/* Where the frontmatter's closing `---` starts: a line of its own. A bare
+   `---` anywhere would also match the rule of a markdown table (`|---|`) in a
+   requirement's text, and cut the frontmatter there. -1 when there is none. */
+export function frontmatterEnd(text) {
+  const m = /\n---[ \t]*(\r?\n|$)/.exec(text.substring(3));
+  return m ? m.index + 4 : -1;
+}
+
 export function parseFM(text) {
   if (text.substring(0, 3) !== '---') return { fm: null, body: text };
-  const e = text.indexOf('---', 3);
+  const e = frontmatterEnd(text);
   if (e === -1) return { fm: null, body: text };
   // FAILSAFE_SCHEMA: all values stay as strings — prevents type coercion of dates, booleans, etc.
   try { return { fm: jsyaml.load(text.substring(3, e), { schema: jsyaml.FAILSAFE_SCHEMA }), body: text.substring(e + 3) }; } catch (x) { console.warn('YAML frontmatter parse error:', x.message); return { fm: null, body: text.substring(e + 3), parseError: x.message }; }
 }
 
 export function parseYml(t) { try { return jsyaml.load(t, { schema: jsyaml.FAILSAFE_SCHEMA }); } catch (x) { console.warn('YAML parse error:', x.message); return { ok: false, error: x.message }; } }
+
+/* A requirement's text, drawn as markdown: a clause such as "only with: a
+   documented need, an approval, encrypted media" is one requirement with a
+   list in it, and drawn as one paragraph the list runs together. Sanitised
+   like every other body. A link in it is relative to the document that
+   states it, named by `key` (`std-x#1.2`), wherever the text is drawn. */
+export function renderReqText(text, cls, key) {
+  const node = safeHtmlNode(renderMd(String(text == null ? '' : text).trim()));
+  node.className = (cls || 'req-text') + ' req-md';
+  const path = key ? state.idToPath[String(key).split('#')[0]] : null;
+  if (path) hookLinks(node, go, path);
+  return node;
+}
+
+/* The short form a table cell has room for: the first line, which for a
+   requirement with a list is the sentence that introduces it. */
+export function firstLine(text) {
+  const s = String(text == null ? '' : text).trim();
+  const at = s.indexOf('\n');
+  return at === -1 ? s : s.substring(0, at).trim();
+}
 
 export function safeHtmlNode(sanitizedHtml) { const wrapper = document.createElement('div'); wrapper.innerHTML = sanitizedHtml; return wrapper; }

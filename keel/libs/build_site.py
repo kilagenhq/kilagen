@@ -25,7 +25,7 @@ from pathlib import Path
 from . import keel_lib
 from .generate_coverage import build_coverage, build_requirement_state, summarize
 from .keel_lib import (TYPES, extract_frontmatter, load_framework_meta,
-                       load_framework_vocab, scan_all)
+                       load_framework_sections, load_framework_vocab, scan_all)
 
 # Framework material the dashboard deep-links into. The site layout is flat on
 # purpose and is not the package layout: the dashboard resolves this material
@@ -145,6 +145,7 @@ def build_registry_json(config: dict, documents: list[dict], model: dict, publis
     ``types`` travels with it so the dashboard renders the type registry rather
     than keeping a second copy of it that can drift.
     """
+    implemented_by = keel_lib.implementations(documents)
     registry = {
         "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         # False when `kilagen build site` skipped the validators. The dashboard
@@ -159,6 +160,10 @@ def build_registry_json(config: dict, documents: list[dict], model: dict, publis
         "publish": publish,
         "coverage": coverage,
         "requirements": requirements,
+        # Each policy objective with what implements it, resolved once here:
+        # the policy page reads it, and a reader never walks the numbering.
+        "objectives": {key: {**value, "implemented_by": implemented_by[key]}
+                       for key, value in keel_lib.objective_index(documents).items()},
         # The structure and prose of each framework, kept apart from coverage
         # on purpose: a group, a colour or a description must never be able to
         # influence what coverage computes.
@@ -192,12 +197,18 @@ def build_site(registry: dict) -> None:
 
     # program/branding.css, if the instance wrote one: copied next to app.css
     # and loaded after it, so redefining a public token is one line and no
-    # fork. index.html links it unconditionally; a missing file is a 404 the
-    # browser ignores, and one request beats generating two index pages.
+    # fork. index.html links it unconditionally, so a program without one gets
+    # an empty stylesheet in its place: a 404 on every load was noise in the
+    # console and the server log, and one file beats two index pages.
     branding = keel_lib.PROGRAM / "branding.css"
     if branding.is_file():
         shutil.copy2(branding, site / "dashboard" / "branding.css")
         print("  program/branding.css  (instance palette)")
+    else:
+        (site / "dashboard" / "branding.css").write_text(
+            "/* No program/branding.css: the palette in app.css applies unchanged. */\n",
+            encoding="utf-8",
+        )
 
     # Raw .md files, so the dashboard can fetch a document body on demand.
     shutil.copytree(keel_lib.PROGRAM, site / "program")
@@ -243,7 +254,7 @@ def main() -> int:
         for warning in late:
             print(f"  {warning}", file=sys.stderr)
         return 1
-    coverage = build_coverage(data["config"], data["documents"], vocab)
+    coverage = build_coverage(data["config"], data["documents"], vocab, load_framework_sections())
     requirements = build_requirement_state(data["documents"])
     counts = summarize(coverage)
     print(", ".join(f"{fw} {c['mapped']}/{c['clauses']} mapped" for fw, c in counts.items()) or "no frameworks")

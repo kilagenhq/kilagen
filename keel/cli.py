@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import os
 import re
 import shutil
 import subprocess
@@ -110,8 +111,13 @@ def _tree_plan(src: Path, prefix: Path | None = None) -> dict[Path, Path]:
     return plan
 
 
-def _write_plan(plan: dict[Path, Path], dest: Path) -> list[Path]:
+def _write_plan(plan: dict[Path, Path], dest: Path,
+                failed: list[tuple[Path, str]] | None = None) -> list[Path]:
     """Apply a plan, returning the destination-relative paths written.
+
+    With ``failed``, a file that cannot be written (a read-only folder, a
+    sandbox) is recorded there with the reason and the others are still
+    written; without it, the first failure stops the run.
 
     Every target is resolved and confirmed to be inside ``dest`` before
     anything is written. Today the only relative path that is not derived
@@ -121,15 +127,47 @@ def _write_plan(plan: dict[Path, Path], dest: Path) -> list[Path]:
     escapes because it cannot".
     """
     root = dest.resolve()
-    for rel, source in sorted(plan.items()):
+    for rel in sorted(plan):
         target = (dest / rel).resolve()
         if not target.is_relative_to(root):
             raise CommandError(
                 f"refusing to write outside {dest}: seed entry '{rel}' resolves to {target}"
             )
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source, target)
-    return sorted(plan)
+    written: list[Path] = []
+    for rel, source in sorted(plan.items()):
+        target = (dest / rel).resolve()
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            _copy_whole(source, target)
+        except OSError as exc:
+            if failed is None:
+                raise
+            failed.append((rel, exc.strerror or str(exc)))
+            continue
+        written.append(rel)
+    return written
+
+
+def _copy_whole(source: Path, target: Path) -> None:
+    """Copy a file so that the target is either the old one or the whole new one.
+
+    The content goes to a temporary file beside the target and replaces it in
+    one step. A copy that fails half way (a full disk) leaves the old file,
+    never a truncated one that the manifest would then call edited. Copying
+    the timestamps and mode is best effort: refused on a file the user can
+    write but does not own, it is no reason to report the content unwritten.
+    """
+    temp = target.with_name(f".{target.name}.kilagen-tmp")
+    try:
+        shutil.copyfile(source, temp)
+        try:
+            shutil.copystat(source, temp)
+        except OSError:
+            pass
+        os.replace(temp, target)
+    finally:
+        if temp.exists():
+            temp.unlink()
 
 
 def _seed_plan(deployment: str, agent: str) -> dict[Path, Path]:
@@ -513,11 +551,19 @@ def _check_evidence(strict: bool = False) -> int:
     return check_evidence.main(strict=strict)
 
 
+def _check_history(base: str | None = None) -> int:
+    """Compares revision tables with the base branch; skips when none is known."""
+    from .libs import check_history
+
+    return check_history.main(base)
+
+
 CHECKS = {
     "frontmatter": _check_frontmatter,
     "refs": _check_refs,
     "reviews": _check_reviews,
     "evidence": _check_evidence,
+    "history": _check_history,
 }
 
 # The checks that report rather than fail: work to schedule, not a broken
@@ -546,6 +592,10 @@ def cmd_check(args: argparse.Namespace) -> int:
             found = CHECKS[name](strict=strict)
             attention = attention or bool(found)
             if strict and found:
+                errors.append(name)
+            continue
+        if name == "history":
+            if CHECKS[name](getattr(args, "base", None)):
                 errors.append(name)
             continue
         if CHECKS[name]():
@@ -681,7 +731,8 @@ def cmd_upgrade(args: argparse.Namespace) -> int:
         print("\nNothing written. Re-run with --apply to update the files listed above.")
         return 0
 
-    written = _write_plan({**updatable, **{rel: plan[rel] for rel in added}}, target)
+    failed: list[tuple[Path, str]] = []
+    written = _write_plan({**updatable, **{rel: plan[rel] for rel in added}}, target, failed)
     # Files this run did not write keep the hash recorded when they were last
     # written by the framework, so an edited file stays recognisably edited —
     # and a file the user deleted keeps its entry too. That record is the only
@@ -690,8 +741,15 @@ def cmd_upgrade(args: argparse.Namespace) -> int:
     entries = {Path(name): entry for name, entry in recorded.items()}
     entries.update({rel: {"version": __version__, "sha256": _sha256(target / rel)}
                     for rel in written})
+    # A file that could not be written keeps its old entry, or none if it is
+    # new: recording it would mark a stale copy as current.
     _write_manifest(target, deployment, agent, entries)
     print(f"\nUpdated {len(written)} file(s). Review with: git diff")
+    if failed:
+        print(f"\n{len(failed)} file(s) could not be written — the others were:")
+        for rel, reason in failed:
+            print(f"  {rel}: {reason}")
+        return 1
     return 0
 
 
@@ -811,8 +869,21 @@ def cmd_migrate(args: argparse.Namespace) -> int:
             )
         has_head = subprocess.run(["git", "rev-parse", "--verify", "-q", "HEAD"],
                                   capture_output=True).returncode == 0
-        status = subprocess.run(["git", "status", "--porcelain"],
-                                capture_output=True, text=True)
+        # A migration that rewrites no document changes config.yml alone (the
+        # stamp), so that file is the only one whose diff it could be mixed
+        # with. The dry runs say which case this is; they write nothing.
+        touches = False
+        for step in steps:
+            try:
+                if step.apply(keel_lib.PROGRAM, dry_run=True):
+                    touches = True
+                    break
+            except migrations.MigrationError as exc:
+                raise CommandError(f"{step.name} refused to run: {exc}") from None
+        status = subprocess.run(
+            ["git", "status", "--porcelain", "--untracked-files=all"]
+            + ([] if touches else ["--", str(config)]),
+            capture_output=True, text=True)
         if status.returncode != 0:
             # An empty stdout from a *failed* git status is not a clean tree.
             # A held index.lock, a corrupt index or a dubious-ownership refusal
@@ -822,11 +893,16 @@ def cmd_migrate(args: argparse.Namespace) -> int:
                 "'git status' failed, so this migration's diff cannot be shown to "
                 f"be reviewable: {status.stderr.strip() or 'no output'}"
             )
-        dirty = status.stdout.strip()
+        dirty = [line[3:] for line in status.stdout.splitlines() if line.strip()]
         if dirty and has_head:
+            shown = "\n  ".join(dirty[:20])
+            more = f"\n  ... and {len(dirty) - 20} more" if len(dirty) > 20 else ""
             raise CommandError(
                 "the working tree has uncommitted changes; commit or stash them so "
                 "the migration's diff stands on its own"
+                + ("" if touches else " (this migration rewrites only program/config.yml, "
+                   "so only that file has to be clean)")
+                + f":\n  {shown}{more}"
             )
 
     print(f"schema {declared} -> {SCHEMA_VERSION}\n")
@@ -920,6 +996,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--strict", action="store_true",
                    help="fail on overdue reviews, expired exceptions and stale "
                         "gaps, which otherwise only report")
+    p.add_argument("--base", metavar="REF",
+                   help="the branch a pull request goes into, for the history "
+                        "check (default: origin/$GITHUB_BASE_REF; skipped "
+                        "when neither is known)")
 
     p = sub.add_parser("build", help="build the site")
     p.add_argument("target", nargs="?", choices=["site"], metavar="TARGET",

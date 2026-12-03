@@ -1,5 +1,5 @@
 import { mkClickable, mk, mkEmpty, mkIcon, th } from '../dom.js';
-import { state, docById, coverageOf } from '../state.js';
+import { state, docById, coverageOf, scopeById, compareRefs } from '../state.js';
 import { go, setActiveView, setBread, setParams, splitHash, getHash, mainEl, rightEl, showRightPanel, hideRightPanel } from '../nav.js';
 import { frameworkWheel, frameworkBars, wheelCaption, barsCaption } from '../wheel.js';
 import { chip, docChip } from '../doclink.js';
@@ -137,7 +137,7 @@ function requirementCell(keys) {
     }
     row.appendChild(name);
     const list = mk('span', 'req-map-clauses');
-    byStandard[id].forEach(function(key) {
+    byStandard[id].sort(compareRefs).forEach(function(key) {
       const entry = state.requirements[key];
       const el = mk('span', 'req-clause', String(key).split('#')[1] || key);
       if (entry && entry.text) el.title = entry.text;
@@ -177,6 +177,34 @@ function evidenceCell(keys) {
   return cell;
 }
 
+/* The sections beneath a clause, each marked by whether a requirement maps
+   to it. The clause is mapped when any of them is, so this is what says which
+   part of it is answered — the level an assessor asks for evidence by. */
+function sectionLine(sections, clauseNames) {
+  const refs = Object.keys(sections || {});
+  if (!refs.length) return null;
+  refs.sort(function(a, b) { return a.localeCompare(b, undefined, { numeric: true }); });
+  const reached = refs.filter(function(ref) { return sections[ref].coverage === 'mapped'; }).length;
+  const line = mk('div', 'clause-sections');
+  /* Only when a requirement maps to a section: "0 of 7" beside a clause that
+     requirements answer as a whole reads as a contradiction. */
+  if (reached) {
+    const count = mk('span', 'clause-sections-count', reached + ' of ' + refs.length + ' sections mapped');
+    count.title = 'Sections of this clause that a requirement maps to directly, highlighted below';
+    line.appendChild(count);
+  }
+  refs.forEach(function(ref) {
+    const mapped = sections[ref].coverage === 'mapped';
+    const tag = mk('span', 'clause-section' + (mapped ? ' clause-section-mapped' : ''), ref);
+    const named = clauseNames[ref];
+    const keys = sections[ref].requirements || [];
+    tag.title = ref + (named && named.name ? ' ' + named.name : '')
+      + (mapped ? ' \u2014 ' + keys.join(', ') : ' \u2014 nothing mapped to this section');
+    line.appendChild(tag);
+  });
+  return line;
+}
+
 function clauseTable(container, refs, clauseNames) {
   const table = mk('table', 'compliance-table');
   const head = mk('tr');
@@ -194,6 +222,8 @@ function clauseTable(container, refs, clauseNames) {
     const named = clauseNames[item.ref];
     if (named && named.name) clauseCell.appendChild(mk('span', 'clause-name', named.name));
     if (named && named.description) clauseCell.title = named.description;
+    const parts = sectionLine(entry.sections, clauseNames);
+    if (parts) clauseCell.appendChild(parts);
     row.appendChild(clauseCell);
 
     row.appendChild(requirementCell(entry.requirements || []));
@@ -237,12 +267,46 @@ function standardsMapping(fw) {
   });
 }
 
+/* Whether a requirement applies in one of the scopes picked. A requirement
+   with no scope applies everywhere, so in every scope too: "what applies in
+   the cardholder data environment" is the general requirements plus the ones
+   written for it alone. */
+function appliesIn(key, scopes) {
+  const scope = (state.requirements[key] || {}).scope;
+  return !scope || scopes.indexOf(scope) !== -1;
+}
+
+/* The scopes the requirements mapped to this framework apply to, each with
+   how many clauses apply in it. Offered only when two or more are in use:
+   with one, every requirement applies in it and the filter would change
+   nothing. */
+function scopesMapping(fw) {
+  const clauses = state.coverage[fw] || {};
+  const inUse = {};
+  Object.keys(clauses).forEach(function(ref) {
+    (clauses[ref].requirements || []).forEach(function(key) {
+      const scope = (state.requirements[key] || {}).scope;
+      if (scope) inUse[scope] = true;
+    });
+  });
+  const ids = Object.keys(inUse).sort();
+  if (ids.length < 2) return [];
+  return ids.map(function(id) {
+    const reached = Object.keys(clauses).filter(function(ref) {
+      return (clauses[ref].requirements || []).some(function(key) { return appliesIn(key, [id]); });
+    });
+    return { value: id, label: scopeById(id).name || id, count: reached.length };
+  });
+}
+
 /* Rewrite the slice and redraw. A filtered framework is a link, which is the
    point: it goes in a ticket, an email, an audit request. */
-function reroute(fw, standards) {
+function reroute(fw, standards, scopes) {
   const next = splitHash(getHash()).params;
   if (standards.length) next.standard = standards.join(',');
   else delete next.standard;
+  if (scopes && scopes.length) next.scope = scopes.join(',');
+  else delete next.scope;
   setParams('compliance/' + fw, next);
   renderCompliance(fw);
 }
@@ -276,45 +340,75 @@ function renderDetail(fw) {
      exists for — "show me what Access Control covers of PCI" — had no answer
      anywhere in the product: the mapping was visible per requirement on the
      standard and per clause here, and never from one to the other. */
-  const selected = (splitHash(getHash()).params.standard || '').split(',').filter(Boolean);
-  /* A clause is in scope when a selected standard maps a requirement to it.
-     With nothing selected every clause is, which is the unfiltered view. */
+  const params = splitHash(getHash()).params;
+  const selected = (params.standard || '').split(',').filter(Boolean);
+  /* And by where the requirements apply: "what of PCI applies in the
+     cardholder data environment" is the scoped half of the same question. */
+  const scopes = (params.scope || '').split(',').filter(Boolean);
+  const filtered = selected.length > 0 || scopes.length > 0;
+  /* A clause is in scope when a requirement mapped to it passes every filter:
+     from a selected standard, and applying in a selected scope. With nothing
+     selected every clause is, which is the unfiltered view. */
+  const passes = function(key) {
+    if (selected.length && selected.indexOf(String(key).split('#')[0]) === -1) return false;
+    if (scopes.length && !appliesIn(key, scopes)) return false;
+    return true;
+  };
   const inScope = function(ref) {
     if (!clauses[ref]) return false;
-    if (!selected.length) return true;
-    return (clauses[ref].requirements || []).some(function(key) {
-      return selected.indexOf(String(key).split('#')[0]) !== -1;
-    });
+    if (!filtered) return true;
+    return (clauses[ref].requirements || []).some(passes);
   };
   const mappers = standardsMapping(fw);
-  if (mappers.length) {
+  const scopers = scopesMapping(fw);
+  if (mappers.length || scopers.length) {
     const filterBar = mk('div', 'filter-bar filter-bar-inline');
-    mkFacetPicker(filterBar, {
-      name: 'Standard',
-      entries: mappers,
-      selected: selected,
-      onToggle: function(value, checked) {
-        const next = selected.filter(function(v) { return v !== value; });
-        if (checked) next.push(value);
-        reroute(fw, next);
-      },
-      onClear: function() { reroute(fw, []); },
-    });
-    if (selected.length) {
+    const toggle = function(list, value, checked) {
+      const next = list.filter(function(v) { return v !== value; });
+      if (checked) next.push(value);
+      return next;
+    };
+    if (mappers.length) {
+      mkFacetPicker(filterBar, {
+        name: 'Standard',
+        entries: mappers,
+        selected: selected,
+        onToggle: function(value, checked) { reroute(fw, toggle(selected, value, checked), scopes); },
+        onClear: function() { reroute(fw, [], scopes); },
+      });
+    }
+    if (scopers.length) {
+      mkFacetPicker(filterBar, {
+        name: 'Scope',
+        entries: scopers,
+        selected: scopes,
+        onToggle: function(value, checked) { reroute(fw, selected, toggle(scopes, value, checked)); },
+        onClear: function() { reroute(fw, selected, []); },
+      });
+    }
+    if (filtered) {
       const tokens = mk('div', 'filter-tokens');
-      selected.forEach(function(id) {
-        const fm = docById(id);
+      const addToken = function(key, label, onRemove) {
         const token = mk('span', 'filter-token');
-        token.appendChild(mk('span', 'filter-token-key', 'Standard'));
-        token.appendChild(mk('span', 'filter-token-value', (fm && fm.title) ? fm.title : id));
+        token.appendChild(mk('span', 'filter-token-key', key));
+        token.appendChild(mk('span', 'filter-token-value', label));
         const x = mk('button', 'filter-token-x', '\u00d7');
         x.type = 'button';
         x.title = 'Remove this filter';
-        x.addEventListener('click', function() {
-          reroute(fw, selected.filter(function(v) { return v !== id; }));
-        });
+        x.addEventListener('click', onRemove);
         token.appendChild(x);
         tokens.appendChild(token);
+      };
+      selected.forEach(function(id) {
+        const fm = docById(id);
+        addToken('Standard', (fm && fm.title) ? fm.title : id, function() {
+          reroute(fw, selected.filter(function(v) { return v !== id; }), scopes);
+        });
+      });
+      scopes.forEach(function(id) {
+        addToken('Scope', scopeById(id).name || id, function() {
+          reroute(fw, selected, scopes.filter(function(v) { return v !== id; }));
+        });
       });
       filterBar.appendChild(tokens);
     }
@@ -369,20 +463,24 @@ function renderDetail(fw) {
     mainEl.appendChild(box);
   }
 
-  if (selected.length) {
+  if (filtered) {
     const reached = Object.keys(clauses).filter(inScope).length;
+    const by = selected.length && !scopes.length
+      ? 'the selected standard' + (selected.length === 1 ? '' : 's')
+      : 'the selected requirements';
     mainEl.appendChild(mk('p', 'section-note',
-      reached + ' of ' + s.total + ' clauses are reached by the selected standard'
-      + (selected.length === 1 ? '' : 's') + '. The rest of the framework is still '
-      + 'in scope — it is answered somewhere else, or nowhere.'));
+      reached + ' of ' + s.total + ' clauses are reached by ' + by + '. The rest of the '
+      + 'framework is still in scope — it is answered somewhere else, or nowhere.'));
   }
 
   const clauseNames = {};
   const groups = m.groups || [];
-  groups.forEach(function(g) {
-    (g.clauses || []).forEach(function(c) { clauseNames[c.ref] = c; });
-  });
-  (m.clauses || []).forEach(function(c) { clauseNames[c.ref] = c; });
+  const nameClause = function(c) {
+    clauseNames[c.ref] = c;
+    (c.sections || []).forEach(function(s) { clauseNames[s.ref] = s; });
+  };
+  groups.forEach(function(g) { (g.clauses || []).forEach(nameClause); });
+  (m.clauses || []).forEach(nameClause);
 
   const entriesFor = function(refs) {
     return refs.filter(inScope).map(function(ref) { return { ref: ref, entry: clauses[ref] }; });
@@ -409,7 +507,7 @@ function renderDetail(fw) {
       : frameworkBars(groups, statsOf, jump);
     /* The figure counts the whole framework. Beside a filtered table it would
        be two different denominators on one screen, so it stands down. */
-    if (figure && !selected.length) {
+    if (figure && !filtered) {
       const wrap = mk('div', radial ? 'fw-wheel-wrap' : 'fw-bars-wrap');
       wrap.appendChild(figure);
       mainEl.appendChild(wrap);

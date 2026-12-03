@@ -158,3 +158,17 @@ class FreshnessContractTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class UnprovenReportTests(unittest.TestCase):
+    """A requirement in the report is one line: its first, in number order."""
+
+    def test_a_text_with_a_list_is_its_first_line_and_refs_go_by_number(self):
+        standard = {"type": "standard", "id": "std-x", "path": "standards/std-x.md", "requirements": [
+            {"ref": "3.10", "text": "Tenth."},
+            {"ref": "3.2", "text": "\nThe following are collected:\n\n- one;\n- two.\n"},
+        ]}
+        found = collect([standard], {"evidence": []}, today=date(2026, 12, 3))
+        self.assertEqual(found["unproven"],
+                         [("std-x#3.2", "The following are collected:"), ("std-x#3.10", "Tenth.")])
+        self.assertEqual(keel_lib.first_line("  \n  A.\nB."), "A.")

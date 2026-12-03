@@ -39,6 +39,7 @@ const REGISTRY = {
               { id: 'grc', name: 'Governance', description: 'Rules.', order: 2 }],
     capabilities: [{ id: 'iam.idp', name: 'Identity Provider', domain: 'iam', description: 'Auth.' }],
     systems: [{ id: 'okta', name: 'Okta' }],
+    scopes: [{ id: 'cde', name: 'Cardholder data environment', description: 'Where card data lives.' }],
     evidence: [
       { id: 'account-inventory', name: 'Account inventory, this quarter', url: 'https://drive.example.com/accounts', freshness: 'quarterly', collector: 'manual', owner: 'role-owner' },
       { id: 'account-inventory-archive', name: 'Account inventory, last year', url: 'https://drive.example.com/accounts-old', freshness: 'annually' },
@@ -59,14 +60,26 @@ const REGISTRY = {
   publish: { destinations: { confluence: { space: 'SEC' } }, defaults: { policy: ['confluence'], decision: [] } },
   documents: [
     { path: 'roles/role-owner.md', id: 'role-owner', type: 'role', title: 'Owner', description: 'The accountable role.', status: 'active', owner: 'role-owner', last_reviewed: '2026-01-01', next_review: '2030-01-01' },
-    { path: 'policies/pol-info-sec.md', id: 'pol-info-sec', type: 'policy', title: 'Information Security', description: 'Top-level principles.', status: 'active', owner: 'role-owner', domains: ['grc'], related: ['std-access-control'], last_reviewed: '2026-01-01', next_review: '2020-01-01' },
+    { path: 'policies/pol-info-sec.md', id: 'pol-info-sec', type: 'policy', title: 'Information Security', description: 'Top-level principles.', status: 'active', owner: 'role-owner', domains: ['grc'], related: ['std-access-control'], last_reviewed: '2026-01-01', next_review: '2020-01-01',
+      version: '1.1',
+      objectives: [
+        { ref: '1', text: 'Every account belongs to one person.' },
+        { ref: '2', text: 'Access to data is logged.' },
+      ],
+      history: [
+        { version: '1.1', date: '2026-12-02', change: 'Migrated to the repository. Wording unchanged.', approved_by: ['role-owner'] },
+        { version: '1', date: '2026-01-29', change: 'Annual review.' },
+      ],
+      migrated_from: [{ url: 'https://docs.example.com/original-policy', date: '2026-12-02' }] },
     { path: 'standards/std-access-control.md', id: 'std-access-control', type: 'standard', title: 'Access Control', description: 'How access is granted.', status: 'active', owner: 'role-owner', domains: ['iam'], capabilities: ['iam.idp'], systems: ['okta'], last_reviewed: '2026-01-01', next_review: '2030-01-01', requirements: [
-      { ref: '1.2', text: 'Every user has a unique account.', frameworks: { pci_dss: ['8'] },
+      /* A heading: it groups what follows and is counted, mapped and proven nowhere. */
+      { ref: '1', title: 'Accounts', implements: 'pol-info-sec#1' },
+      { ref: '1.2', text: 'Every user has a unique account.', frameworks: { pci_dss: ['8.2'] },
         how_demonstrated: 'Quarterly export of every account from the identity provider.',
         evidence: ['account-inventory', 'account-inventory-archive'] },
       /* No frameworks and no evidence: the em dash in the mapping matrix and
          the unproven row in the evidence table both need one of these. */
-      { ref: '1.3', text: 'Administrative access is time-bound and approved.' },
+      { ref: '1.3', scope: 'cde', text: 'Administrative access is time-bound and approved:\n\n- granted for one working day at most\n- approved by the system owner' },
     ] },
     { path: 'gaps/2026/gap-shared-accounts.md', id: 'gap-shared-accounts', type: 'gap', title: 'Shared accounts', description: 'Two hosts share an account.', owner: 'role-owner', requirement: 'std-access-control#1.2', source: 'audit', found: '2020-02-01', severity: 'medium', tracker: 'https://tracker.example.com/SEC-9', last_reviewed: '2026-02-01', next_review: '2030-01-01' },
     { path: 'exceptions/2026/exc-batch-account.md', id: 'exc-batch-account', type: 'exception', title: 'Batch account', description: 'A job uses a service account.', owner: 'role-owner', requirement: 'std-access-control#1.2', approved_by: ['role-owner'], expires: '2030-06-01', last_reviewed: '2026-02-01', next_review: '2030-01-01' },
@@ -78,12 +91,18 @@ const REGISTRY = {
   coverage: {
     pci_dss: {
       7: { coverage: 'unmapped', posture: 'not-assessed', requirements: [], gaps: [], exceptions: [] },
-      8: { coverage: 'mapped', requirements: ['std-access-control#1.2'], gaps: ['gap-shared-accounts'], exceptions: ['exc-batch-account'] },
+      8: { coverage: 'mapped', requirements: ['std-access-control#1.2'], gaps: ['gap-shared-accounts'], exceptions: ['exc-batch-account'],
+           sections: { '8.2': { coverage: 'mapped', requirements: ['std-access-control#1.2'] }, '8.3': { coverage: 'unmapped', requirements: [] } } },
     },
   },
+  objectives: {
+    'pol-info-sec#1': { policy: 'pol-info-sec', ref: '1', text: 'Every account belongs to one person.',
+      implemented_by: [{ standard: 'std-access-control', heading: '1', requirements: ['std-access-control#1.2', 'std-access-control#1.3'] }] },
+    'pol-info-sec#2': { policy: 'pol-info-sec', ref: '2', text: 'Access to data is logged.', implemented_by: [] },
+  },
   requirements: {
-    'std-access-control#1.2': { standard: 'std-access-control', ref: '1.2', text: 'Every user has a unique account.', frameworks: { pci_dss: ['8'] }, gaps: ['gap-shared-accounts'], exceptions: ['exc-batch-account'] },
-    'std-access-control#1.3': { standard: 'std-access-control', ref: '1.3', text: 'Administrative access is time-bound and approved.', gaps: [], exceptions: [] },
+    'std-access-control#1.2': { standard: 'std-access-control', ref: '1.2', text: 'Every user has a unique account.', frameworks: { pci_dss: ['8.2'] }, gaps: ['gap-shared-accounts'], exceptions: ['exc-batch-account'] },
+    'std-access-control#1.3': { standard: 'std-access-control', ref: '1.3', scope: 'cde', text: 'Administrative access is time-bound and approved:\n\n- granted for one working day at most\n- approved by the system owner', gaps: [], exceptions: [] },
   },
   collectors: {
     manual: { source: 'framework', path: 'keel/collectors/manual.py', template: false,
@@ -100,7 +119,8 @@ const REGISTRY = {
       granularity: 'The twelve top-level requirements.',
       resources: [{ name: 'PCI SSC document library', url: 'https://www.pcisecuritystandards.org/document_library/' }],
       groups: [
-        { id: 'access', name: 'Implement Strong Access Control Measures', description: 'Least privilege.', color: '#5b7fa6', center: false, clauses: [{ ref: '7', name: 'Restrict Access', description: '' }, { ref: '8', name: 'Identify Users', description: '' }] },
+        { id: 'access', name: 'Implement Strong Access Control Measures', description: 'Least privilege.', color: '#5b7fa6', center: false, clauses: [{ ref: '7', name: 'Restrict Access', description: '' }, { ref: '8', name: 'Identify Users', description: '',
+          sections: [{ ref: '8.2', name: 'Accounts', description: '' }, { ref: '8.3', name: 'Authentication', description: '' }] }] },
       ],
       source: 'shipped',
     },
@@ -124,8 +144,8 @@ beforeEach(async () => {
   vi.spyOn(console, 'error').mockImplementation((...a) => errors.push(a.join(' ')));
 
   Object.assign(state, {
-    types: [], model: { domains: [], capabilities: [], systems: [], risk_taxonomy: {} }, coverage: {},
-    requirements: {}, publish: { destinations: {}, defaults: {} }, schedule: [],
+    types: [], model: { domains: [], capabilities: [], systems: [], scopes: [], risk_taxonomy: {} }, coverage: {},
+    requirements: {}, objectives: {}, publish: { destinations: {}, defaults: {} }, schedule: [],
     frameworkAdrs: [], frameworks: {}, tools: {}, collectors: {},
     fmCache: {}, idToPath: {}, allDocs: [], bodyCache: {},
     config: { name: 'Security Program', repo: '', organization: null, frameworks: [] },
@@ -561,6 +581,71 @@ describe('Compliance', () => {
   });
 });
 
+describe('Sections beneath a clause', () => {
+  it('shows which sections of a clause a requirement reaches, by name', async () => {
+    const { renderCompliance } = await import('../modules/views/compliance.js');
+    location.hash = 'compliance/pci_dss';
+    renderCompliance('pci_dss');
+    const row = mappedRow();
+    expect(row.querySelector('.clause-sections-count').textContent).toBe('1 of 2 sections mapped');
+    const tags = [...row.querySelectorAll('.clause-section')];
+    expect(tags.map((t) => t.textContent)).toEqual(['8.2', '8.3']);
+    expect(tags[0].classList.contains('clause-section-mapped')).toBe(true);
+    expect(tags[0].title).toContain('8.2 Accounts');
+    expect(tags[0].title).toContain('std-access-control#1.2');
+    expect(tags[1].title).toContain('nothing mapped');
+    expect(errors).toEqual([]);
+  });
+
+  it('draws a requirement mapped to a section as that section, in Mappings and on its record', async () => {
+    await openStandard('mappings');
+    const chips = [...document.querySelectorAll('#main .mapping-cell')].map((c) => c.textContent);
+    expect(chips).toContain('8.2');
+    await openStandard('requirements');
+    expect(document.querySelector('#main #req-1_2 .req-map-clauses').textContent).toBe('8.2');
+    expect(errors).toEqual([]);
+  });
+
+  it('lists in the audit pack which section each requirement answers', async () => {
+    const { renderAudit } = await import('../modules/views/audit.js');
+    renderAudit('pci_dss');
+    const items = [...document.querySelectorAll('#main .audit-clause-sections li')];
+    expect(items.map((li) => li.querySelector('.audit-section-ref').textContent)).toEqual(['8.2', '8.3']);
+    expect(items[0].textContent).toContain('Accounts');
+    expect(items[0].textContent).toContain('std-access-control#1.2');
+    expect(items[1].className).toBe('audit-section-unmapped');
+    expect(errors).toEqual([]);
+  });
+
+  it('gives no count when the clause is answered as a whole and no section is', async () => {
+    const { renderCompliance } = await import('../modules/views/compliance.js');
+    const sections = REGISTRY.coverage.pci_dss['8'].sections;
+    REGISTRY.coverage.pci_dss['8'].sections = { '8.2': { coverage: 'unmapped', requirements: [] }, '8.3': { coverage: 'unmapped', requirements: [] } };
+    try {
+      const { loadRegistry } = await import('../modules/data.js');
+      await loadRegistry();
+      location.hash = 'compliance/pci_dss';
+      renderCompliance('pci_dss');
+      const row = mappedRow();
+      // "0 of 2" beside a clause that a requirement answers reads as a contradiction.
+      expect(row.querySelector('.clause-sections-count')).toBeNull();
+      expect([...row.querySelectorAll('.clause-section')].map((t) => t.textContent)).toEqual(['8.2', '8.3']);
+    } finally {
+      REGISTRY.coverage.pci_dss['8'].sections = sections;
+      const { loadRegistry } = await import('../modules/data.js');
+      await loadRegistry();
+    }
+  });
+
+  it('draws no section line for a clause without sections', async () => {
+    const { renderCompliance } = await import('../modules/views/compliance.js');
+    location.hash = 'compliance/pci_dss';
+    renderCompliance('pci_dss');
+    const seven = [...document.querySelectorAll('#main .compliance-table tr')].find((r) => r.classList.contains('clause-unmapped'));
+    expect(seven.querySelector('.clause-sections')).toBeNull();
+  });
+});
+
 describe('The audit pack', () => {
   it('lays out every clause with its requirement, its gap and its exception', async () => {
     const { renderAudit } = await import('../modules/views/audit.js');
@@ -577,6 +662,17 @@ describe('The audit pack', () => {
     expect(text).toContain('Live exception');
     expect(text).toContain('exc-batch-account');
     expect(errors).toEqual([]);
+  });
+
+  it('names the standard before the requirement, so its number is not read as the clause\'s', async () => {
+    const { renderAudit } = await import('../modules/views/audit.js');
+    renderAudit('pci_dss');
+    const record = document.querySelector('#main .audit-req');
+    const first = record.firstElementChild;
+    expect(first.className).toBe('audit-req-source');
+    expect(first.querySelector('.audit-req-standard').textContent).toBe('Access Control');
+    expect(first.querySelector('.audit-req-id').textContent).toBe('std-access-control');
+    expect(first.nextElementSibling.className).toBe('req-head');
   });
 
   it('says plainly where a clause has nothing behind it', async () => {
@@ -630,7 +726,8 @@ describe('The audit pack', () => {
 
   it('admits a requirement with nothing attached, instead of leaving a blank', async () => {
     const { renderAudit } = await import('../modules/views/audit.js');
-    const requirement = state.fmCache['standards/std-access-control.md'].requirements[0];
+    const requirement = state.fmCache['standards/std-access-control.md'].requirements
+      .find((r) => r.ref === '1.2');
     const kept = requirement.evidence;
     delete requirement.evidence;
     renderAudit('pci_dss');
@@ -791,6 +888,147 @@ describe('Document', () => {
     navigateDoc('roles/role-owner.md');
     expect(document.querySelector('#main .conn')).toBeNull();
     expect(errors).toEqual([]);
+  });
+
+  it('says where a migrated document came from, under Source and with no banner', async () => {
+    const { navigateDoc } = await import('../modules/views/doc.js');
+    navigateDoc('policies/pol-info-sec.md');
+    const row = document.querySelector('#right .migrated-from');
+    expect(row).not.toBeNull();
+    expect(row.textContent).toContain('Migrated from');
+    expect(row.textContent).toContain('2026-12-02');
+    expect(row.querySelector('a').getAttribute('href')).toBe('https://docs.example.com/original-policy');
+    // Below the Source heading, not above it: it is where the file comes from.
+    const headings = [...document.querySelectorAll('#right h2')].map((h) => h.textContent);
+    expect(headings[headings.length - 1]).toBe('Source');
+    // source_of_truth means the original still rules; after a migration it does not.
+    expect(document.querySelector('#main .doc-banner-source')).toBeNull();
+    expect(errors).toEqual([]);
+  });
+
+  it('draws the revision table first, closed, with the origin as its last row', async () => {
+    const { navigateDoc } = await import('../modules/views/doc.js');
+    state.bodyCache['policies/pol-info-sec.md'] = '# Information Security\n\n## Purpose\n\nWhy it exists.\n\n## Scope\n\nWho it covers.';
+    navigateDoc('policies/pol-info-sec.md');
+    const heads = [...document.querySelectorAll('#main .doc-body .doc-section-head')];
+    expect(heads.map((h) => h.textContent)).toEqual(['History', 'Purpose', 'Scope', 'Objectives']);
+    // History is not what anybody came to read: it starts closed, and the
+    // first section of the text is the one that opens.
+    expect(heads[0].getAttribute('aria-expanded')).toBe('false');
+    expect(heads[1].getAttribute('aria-expanded')).toBe('true');
+    // What the policy intends is in view on arrival, as a standard's requirements are.
+    expect(heads.map((h) => h.getAttribute('aria-expanded'))).toEqual(['false', 'true', 'false', 'true']);
+    const rows = [...document.querySelectorAll('#main .doc-history tbody tr')];
+    expect(rows.map((r) => r.querySelector('.doc-history-version').textContent)).toEqual(['1.1', '1', '']);
+    // Approvers by name, the id on hover, and still a link to the role.
+    const approver = rows[0].querySelector('.doc-history-approvers .id-link');
+    expect(approver.textContent).toBe('Owner');
+    expect(approver.title).toBe('role-owner');
+    expect(approver.getAttribute('role')).toBe('link');
+    const origin = rows[2].querySelector('a');
+    expect(origin.textContent).toBe('Original document');
+    expect(origin.getAttribute('href')).toBe('https://docs.example.com/original-policy');
+    // The origin closes the table without a date of its own: the day of the
+    // migration would sit, out of order, under the versions it predates.
+    expect(rows[2].querySelector('.doc-history-date').textContent).toBe('');
+    expect(rows[2].querySelector('.doc-history-change').textContent).toBe('Original document, migrated on 2026-12-02');
+    expect(errors).toEqual([]);
+  });
+
+  it('leaves the text before the first heading in view, not inside the closed History', async () => {
+    const { navigateDoc } = await import('../modules/views/doc.js');
+    state.bodyCache['policies/pol-info-sec.md'] = '# Information Security\n\nIntro prose.\n\n## Purpose\n\nWhy it exists.';
+    navigateDoc('policies/pol-info-sec.md');
+    const intro = [...document.querySelectorAll('#main .doc-body p')].find((p) => p.textContent === 'Intro prose.');
+    expect(intro.closest('[hidden]')).toBeNull();
+    expect(document.querySelector('#main .doc-history').closest('[hidden]')).not.toBeNull();
+  });
+
+  it('makes History collapsible even in a body with no sections of its own', async () => {
+    const { navigateDoc } = await import('../modules/views/doc.js');
+    state.bodyCache['policies/pol-info-sec.md'] = 'Some text, and no headings at all.';
+    navigateDoc('policies/pol-info-sec.md');
+    const head = document.querySelector('#main .doc-history-head');
+    expect(head.getAttribute('aria-expanded')).toBe('false');
+    // The text is not History's: it stays in view while History is closed.
+    const text = [...document.querySelectorAll('#main .doc-body p')]
+      .find((p) => p.textContent.includes('no headings at all'));
+    expect(text.closest('[hidden]')).toBeNull();
+    head.click();
+    expect(head.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('lists each objective of a policy with the standards that implement it', async () => {
+    const { navigateDoc } = await import('../modules/views/doc.js');
+    state.bodyCache['policies/pol-info-sec.md'] = '## Purpose\n\nWhy it exists.';
+    navigateDoc('policies/pol-info-sec.md');
+    const objs = [...document.querySelectorAll('#main .doc-obj')];
+    expect(objs.map((o) => o.querySelector('.doc-req-ref').textContent)).toEqual(['1', '2']);
+    const impl = objs[0].querySelector('.doc-obj-std');
+    expect(impl.querySelector('.doc-obj-std-name').textContent).toBe('Access Control \u2014 1 Accounts');
+    // Two requirements under heading 1; 1.2 has evidence and an open gap.
+    expect(impl.querySelector('.doc-obj-counts').textContent).toBe('2 requirements \u00b7 1 with evidence \u00b7 1 open gap');
+    impl.querySelector('.doc-obj-std-name').click();
+    // Implemented through heading 1: the standard opens on that heading.
+    expect(decodeURIComponent(location.hash)).toBe('#doc/standards/std-access-control.md?tab=requirements&req=1');
+    expect(errors).toEqual([]);
+  });
+
+  it('opens the standard on the heading an objective is implemented through', async () => {
+    const { navigateDoc } = await import('../modules/views/doc.js');
+    location.hash = 'doc/standards/std-access-control.md?tab=requirements&req=1';
+    navigateDoc('standards/std-access-control.md');
+    const focused = document.querySelectorAll('#main .req-record-focus');
+    expect(focused.length).toBe(1);
+    expect(focused[0].classList.contains('req-heading')).toBe(true);
+    expect(focused[0].id).toBe('req-1');
+    expect(errors).toEqual([]);
+  });
+
+  it('opens the objectives of a policy with no body of its own', async () => {
+    const { navigateDoc } = await import('../modules/views/doc.js');
+    state.bodyCache['policies/pol-info-sec.md'] = '';
+    navigateDoc('policies/pol-info-sec.md');
+    const heads = Object.fromEntries([...document.querySelectorAll('#main .doc-body h2.doc-section-head')]
+      .map((h) => [h.textContent, h.getAttribute('aria-expanded')]));
+    expect(heads).toEqual({ History: 'false', Objectives: 'true' });
+    expect(document.querySelector('#main .doc-obj').closest('[hidden]')).toBeNull();
+    expect(errors).toEqual([]);
+  });
+
+  it('says so when no standard implements an objective', async () => {
+    const { navigateDoc } = await import('../modules/views/doc.js');
+    navigateDoc('policies/pol-info-sec.md');
+    await new Promise((r) => setTimeout(r, 0));
+    const objs = [...document.querySelectorAll('#main .doc-obj')];
+    expect(objs[1].querySelector('.doc-obj-none').textContent).toBe('No standard implements this objective.');
+    expect(objs[1].querySelector('.doc-obj-std')).toBeNull();
+  });
+
+  it('shows on a standard what it implements, and through which heading', async () => {
+    await openStandard('requirements');
+    const tag = document.querySelector('#main .req-heading .req-implements .objective-link');
+    // The policy and the number, not the id; the id and the text on hover.
+    expect(tag.textContent).toBe('Information Security, objective 1');
+    expect(tag.title).toContain('pol-info-sec#1');
+    expect(tag.title).toContain('Every account belongs to one person.');
+    expect(right()).toContain('Implements');
+    expect(right()).toContain('through 1 Accounts');
+    tag.click();
+    expect(location.hash).toContain('doc/policies/pol-info-sec.md');
+  });
+
+  it('marks a reference to an objective that does not exist', async () => {
+    const { objectiveLink } = await import('../modules/doclink.js');
+    const missing = objectiveLink('pol-info-sec#9');
+    expect(missing.classList.contains('id-link-missing')).toBe(true);
+    expect(missing.textContent).toBe('pol-info-sec#9');
+  });
+
+  it('draws no History for a document that has none', async () => {
+    const { navigateDoc } = await import('../modules/views/doc.js');
+    navigateDoc('risks/rsk-takeover.md');
+    expect(document.querySelector('#main .doc-history')).toBeNull();
   });
 
   it('shows an immutable type without a review cycle', async () => {
@@ -1067,6 +1305,136 @@ describe('A standard, four ways', () => {
     expect(panel.querySelector('.req-record')).toBeNull();
   });
 
+  it('reads as one document: the body, then the requirements under their headings', async () => {
+    const { state } = await import('../modules/state.js');
+    state.bodyCache['standards/std-access-control.md'] = '## Purpose\n\nWhy.\n\n### Detail\n\nMore.';
+    await openStandard();
+    const body = document.querySelector('#main .doc-body');
+    const h2 = [...body.querySelectorAll('h2')].map((h) => h.textContent);
+    expect(h2).toEqual(['Purpose', 'Requirements']);
+    // The requirements come after the body, in the document's order.
+    const reqs = body.querySelector('.doc-reqs-head');
+    const heading = body.querySelector('h3.doc-req-heading');
+    expect(heading.textContent).toContain('1 Accounts');
+    expect(heading.querySelector('.objective-link').textContent).toBe('Information Security, objective 1');
+    expect(reqs.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const refs = [...body.querySelectorAll('.doc-req .doc-req-ref')].map((r) => r.textContent);
+    expect(refs).toEqual(['1.2', '1.3']);
+    // Text, and nothing of the working view: no evidence, no mappings.
+    expect(body.textContent).toContain('Every user has a unique account');
+    expect(body.querySelector('.req-record, .req-map-fw, .req-evidence')).toBeNull();
+    expect([...body.querySelectorAll('.doc-req-text li')]).toHaveLength(2);
+    expect(errors).toEqual([]);
+  });
+
+  it('draws a requirement with a title as a heading with its text under it, everywhere it is read', async () => {
+    const { state } = await import('../modules/state.js');
+    state.bodyCache['standards/std-access-control.md'] = 'Text.';
+    const fm = state.fmCache['standards/std-access-control.md'];
+    const entry = fm.requirements.find((r) => r.ref === '1.2');
+    const live = state.requirements['std-access-control#1.2'];
+    entry.title = 'Unique accounts'; live.title = 'Unique accounts';
+    try {
+      await openStandard();
+      const body = document.querySelector('#main .doc-body');
+      const titled = body.querySelector('h3.doc-req-titled');
+      expect(titled.textContent).toContain('1.2 Unique accounts');
+      // Its number is on the heading, and it still opens the record.
+      expect(titled.querySelector('.doc-req-ref.clickable').textContent).toBe('1.2');
+      expect(titled.nextElementSibling.textContent).toContain('Every user has a unique account');
+      const refs = [...body.querySelectorAll('.doc-req > .doc-req-ref')].map((r) => r.textContent);
+      expect(refs).toEqual(['', '1.3']);
+      // What 1.2 holds goes by number: 1.3 follows it but is not under it,
+      // so it is not folded inside 1.2; it is still under heading 1.
+      const fold = titled.nextElementSibling;
+      const row13 = [...body.querySelectorAll('.doc-req')].find((r) => r.textContent.includes('Administrative access'));
+      expect(fold.contains(row13)).toBe(false);
+      const heading1 = [...body.querySelectorAll('h3.doc-req-heading')].find((h) => h.textContent.includes('Accounts'));
+      expect(heading1.nextElementSibling.contains(row13)).toBe(true);
+      // Opening the record from its number does not fold the heading it sits on.
+      titled.querySelector('.doc-req-ref.clickable').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      expect(titled.getAttribute('aria-expanded')).toBe('true');
+
+      entry.scope = 'cde'; live.scope = 'cde';
+      await openStandard('requirements');
+      const head = [...document.querySelectorAll('#main .req-heading')].find((h) => h.textContent.includes('Unique accounts'));
+      expect(head.nextElementSibling.id).toBe('req-1_2');
+      // One number per clause: the record's, which copies the key; the
+      // heading carries the title alone, and the scope is not said twice.
+      expect(head.textContent).toBe('Unique accounts');
+      expect(head.querySelector('.req-heading-ref, .req-scope')).toBeNull();
+      const numbers = [...document.querySelectorAll('#main .req-heading-ref, #main .req-ref')]
+        .map((n) => n.textContent).filter((t) => t === '1.2');
+      expect(numbers).toEqual(['1.2']);
+      expect(document.getElementById('req-1_2').querySelectorAll('.req-scope').length).toBe(1);
+
+      await openStandard('mappings');
+      expect(document.querySelector('#main .mapping-req-title').textContent).toBe('Unique accounts');
+
+      const { renderAudit } = await import('../modules/views/audit.js');
+      renderAudit('pci_dss');
+      expect(document.querySelector('#main .audit-req .req-title').textContent).toBe('Unique accounts');
+      expect(errors).toEqual([]);
+    } finally {
+      delete entry.title; delete live.title; delete entry.scope; delete live.scope;
+    }
+  });
+
+  it('opens the requirements of a standard with the first section of its text', async () => {
+    const { state } = await import('../modules/state.js');
+    const fm = state.fmCache['standards/std-access-control.md'];
+    const history = fm.history;
+    fm.history = [{ version: '1', date: '2026-01-01', change: 'First issue.' }];
+    try {
+      state.bodyCache['standards/std-access-control.md'] = '## Purpose\n\nWhy.\n\n## Scope\n\nWhere.';
+      await openStandard();
+      const state_ = () => Object.fromEntries([...document.querySelectorAll('#main .doc-body h2.doc-section-head')]
+        .map((h) => [h.textContent, h.getAttribute('aria-expanded')]));
+      expect(state_()).toEqual({ History: 'false', Purpose: 'true', Scope: 'false', Requirements: 'true' });
+      // No body at all: the requirements are what opens, not two closed sections.
+      state.bodyCache['standards/std-access-control.md'] = '';
+      await openStandard();
+      expect(state_()).toEqual({ History: 'false', Requirements: 'true' });
+      expect(errors).toEqual([]);
+    } finally {
+      fm.history = history;
+    }
+  });
+
+  it('folds a ### inside its ##, not beside it', async () => {
+    const { state } = await import('../modules/state.js');
+    state.bodyCache['standards/std-access-control.md'] = '## Purpose\n\nWhy.\n\n### Detail\n\nMore.';
+    await openStandard();
+    const body = document.querySelector('#main .doc-body');
+    const detail = [...body.querySelectorAll('h3')].find((h) => h.textContent === 'Detail');
+    const purposeSection = [...body.querySelectorAll('h2')].find((h) => h.textContent === 'Purpose').nextElementSibling;
+    expect(purposeSection.contains(detail)).toBe(true);
+    const reqSection = body.querySelector('.doc-reqs-head').nextElementSibling;
+    expect(reqSection.contains(body.querySelector('h3.doc-req-heading'))).toBe(true);
+  });
+
+  it('takes a requirement number in Content to its record', async () => {
+    const { state } = await import('../modules/state.js');
+    state.bodyCache['standards/std-access-control.md'] = 'Text.';
+    await openStandard();
+    const ref = [...document.querySelectorAll('#main .doc-req-ref.clickable')].find((r) => r.textContent === '1.3');
+    // A span, not an anchor: an in-page href would not survive the URL sweep.
+    expect(ref.tagName).toBe('SPAN');
+    ref.click();
+    expect(document.querySelector('#main .doc-tab.active').textContent).toContain('Requirements');
+    expect(location.hash).toContain('tab=requirements');
+    expect(location.hash).toContain('req=1.3');
+    const focused = document.querySelector('#main .req-record-focus');
+    expect(focused).not.toBeNull();
+    expect(focused.id).toBe('req-1_3');
+    expect(errors).toEqual([]);
+  });
+
+  it('opens a shared link straight at the record it names', async () => {
+    await openStandard('requirements&req=1.2');
+    expect(document.querySelector('#main .req-record-focus').id).toBe('req-1_2');
+  });
+
   it('gives Requirements the addressable list, and nothing else', async () => {
     await openStandard('requirements');
     const panel = document.querySelector('#main .doc-tabpanel');
@@ -1074,6 +1442,62 @@ describe('A standard, four ways', () => {
     expect(panel.textContent).toContain('Every user has a unique account');
     expect(panel.querySelector('.doc-body')).toBeNull();
     expect(panel.querySelector('.conn')).toBeNull();
+  });
+
+  it('keeps the headings among the requirements, and counts only the requirements', async () => {
+    await openStandard('requirements');
+    const panel = document.querySelector('#main .doc-tabpanel');
+    const heading = panel.querySelector('.req-heading');
+    expect(heading).not.toBeNull();
+    expect(heading.textContent).toContain('Accounts');
+    // In the document's order: the heading comes before the records under it.
+    expect(panel.firstElementChild.nextElementSibling).toBe(heading);
+    expect(panel.querySelectorAll('.req-record')).toHaveLength(2);
+    const badge = [...document.querySelectorAll('#main .doc-tab')][1].querySelector('.doc-tab-count');
+    expect(badge.textContent).toBe('2');
+    expect(errors).toEqual([]);
+  });
+
+  it('labels a requirement that applies only somewhere, with the scope\u2019s name', async () => {
+    await openStandard('requirements');
+    const record = document.querySelector('#main #req-1_3');
+    const tag = record.querySelector('.req-scope');
+    expect(tag.textContent).toBe('Cardholder data environment');
+    expect(tag.title).toContain('Where card data lives.');
+    expect(document.querySelector('#main #req-1_2 .req-scope')).toBeNull();
+  });
+
+  it('labels it in Content too, so the printed standard says it', async () => {
+    const { state } = await import('../modules/state.js');
+    state.bodyCache['standards/std-access-control.md'] = 'Text.';
+    await openStandard();
+    const rows = [...document.querySelectorAll('#main .doc-req')];
+    expect(rows[1].querySelector('.req-scope').textContent).toBe('Cardholder data environment');
+    expect(rows[0].querySelector('.req-scope')).toBeNull();
+  });
+
+  it('draws a list inside a requirement as a list', async () => {
+    await openStandard('requirements');
+    const record = [...document.querySelectorAll('#main .req-record')]
+      .find((r) => r.textContent.indexOf('time-bound') !== -1);
+    const items = [...record.querySelectorAll('.req-text li')].map((li) => li.textContent);
+    expect(items).toEqual(['granted for one working day at most', 'approved by the system owner']);
+  });
+
+  it('gives a heading its own row in the matrix, with nothing mapped to it', async () => {
+    await openStandard('mappings');
+    const row = document.querySelector('#main .mapping-table .mapping-heading');
+    expect(row).not.toBeNull();
+    expect(row.textContent).toContain('Accounts');
+    expect(row.querySelector('.mapping-none')).toBeNull();
+    // A table cell keeps the first line, the sentence that introduces the list.
+    const cells = [...document.querySelectorAll('#main .mapping-req-text')].map((c) => c.textContent);
+    expect(cells).toContain('Administrative access is time-bound and approved:');
+  });
+
+  it('leaves headings out of what the program can prove', async () => {
+    const { evidenceSummary } = await import('../modules/evidence.js');
+    expect(evidenceSummary().requirements).toBe(2);
   });
 
   it('leaves the body behind when you switch to a view of it', async () => {
@@ -1169,7 +1593,7 @@ describe('The requirement record', () => {
     // said seven times and the clause said once.
     const names = [...maps.querySelectorAll('.req-map-fw')].map((e) => e.textContent);
     expect(names).toEqual(['PCI DSS v4.0']);
-    expect([...maps.querySelectorAll('.req-clause')].map((e) => e.textContent)).toEqual(['8']);
+    expect([...maps.querySelectorAll('.req-clause')].map((e) => e.textContent)).toEqual(['8.2']);
   });
 
   it('sends a clause to its framework, already cut to this standard', async () => {
@@ -1254,6 +1678,73 @@ describe('Slicing by standard', () => {
     const rows = [...document.querySelectorAll('#main .compliance-table tr')];
     expect(rows).toHaveLength(2); // the header and clause 8
     expect(errors).toEqual([]);
+  });
+
+  it('cuts a framework down to what applies in one scope, the general requirements included', async () => {
+    const { renderCompliance } = await import('../modules/views/compliance.js');
+    const { loadRegistry } = await import('../modules/data.js');
+    const scopes = REGISTRY.model.scopes;
+    const general = REGISTRY.requirements['std-access-control#1.2'];
+    REGISTRY.coverage.pci_dss['7'] = { coverage: 'mapped', requirements: ['std-access-control#1.3'], gaps: [], exceptions: [] };
+    REGISTRY.model.scopes = scopes.concat([{ id: 'corp', name: 'Corporate network', description: 'Offices.' }]);
+    REGISTRY.requirements['std-access-control#1.2'] = Object.assign({}, general, { scope: 'corp' });
+    // The rows of the clause table, header left out, each clause once.
+    const clausesShown = () => [...new Set([...document.querySelectorAll('#main .compliance-table tr')]
+      .map((r) => r.textContent).filter((t) => t.indexOf('Clause') !== 0))];
+    try {
+      await loadRegistry();
+      location.hash = 'compliance/pci_dss';
+      renderCompliance('pci_dss');
+      const names = [...document.querySelectorAll('#main .filter-facet-btn')].map((b) => b.textContent);
+      expect(names.join(' ')).toContain('Scope');
+      location.hash = 'compliance/pci_dss?scope=cde';
+      renderCompliance('pci_dss');
+      // Clause 7 is reached by 1.3, written for the CDE; clause 8 only by 1.2, written for the offices.
+      let rows = clausesShown();
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toContain('1.3');
+      expect(main()).toContain('Cardholder data environment');
+      expect(main()).toContain('clauses are reached by the selected requirements');
+      // Without a scope, 1.2 applies everywhere, so in the CDE too.
+      REGISTRY.requirements['std-access-control#1.2'] = general;
+      REGISTRY.requirements['std-access-control#1.4'] = { standard: 'std-access-control', ref: '1.4', scope: 'corp', text: 'Office badges.', gaps: [], exceptions: [] };
+      REGISTRY.coverage.pci_dss['7'].requirements = ['std-access-control#1.3', 'std-access-control#1.4'];
+      await loadRegistry();
+      renderCompliance('pci_dss');
+      rows = clausesShown();
+      expect(rows).toHaveLength(2);
+      expect(rows.some((t) => t.indexOf('1.2') !== -1)).toBe(true);
+      expect(errors).toEqual([]);
+    } finally {
+      REGISTRY.coverage.pci_dss['7'] = { coverage: 'unmapped', posture: 'not-assessed', requirements: [], gaps: [], exceptions: [] };
+      REGISTRY.model.scopes = scopes;
+      REGISTRY.requirements['std-access-control#1.2'] = general;
+      delete REGISTRY.requirements['std-access-control#1.4'];
+      await loadRegistry();
+    }
+  });
+
+  it('offers no scope filter while one scope is in use, since every requirement applies in it', async () => {
+    const { renderCompliance } = await import('../modules/views/compliance.js');
+    const { loadRegistry } = await import('../modules/data.js');
+    REGISTRY.coverage.pci_dss['7'] = { coverage: 'mapped', requirements: ['std-access-control#1.3'], gaps: [], exceptions: [] };
+    try {
+      await loadRegistry();
+      location.hash = 'compliance/pci_dss';
+      renderCompliance('pci_dss');
+      const names = [...document.querySelectorAll('#main .filter-facet-btn')].map((b) => b.textContent);
+      expect(names.join(' ')).not.toContain('Scope');
+    } finally {
+      REGISTRY.coverage.pci_dss['7'] = { coverage: 'unmapped', posture: 'not-assessed', requirements: [], gaps: [], exceptions: [] };
+      await loadRegistry();
+    }
+  });
+
+  it('offers no scope filter when no mapped requirement has one', async () => {
+    const { renderCompliance } = await import('../modules/views/compliance.js');
+    location.hash = 'compliance/pci_dss';
+    renderCompliance('pci_dss');
+    expect(main()).not.toContain('Scope');
   });
 
   it('stands the figure down beside a filtered table, rather than counting two things at once', async () => {

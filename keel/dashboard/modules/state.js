@@ -1,9 +1,10 @@
 export const state = window.__keelState = {
   // Registry-derived
   types: [],            // the type registry, as shipped in registry.json
-  model: { domains: [], capabilities: [], systems: [], evidence: [], evidence_state: {}, risk_taxonomy: {} },
+  model: { domains: [], capabilities: [], systems: [], scopes: [], evidence: [], evidence_state: {}, risk_taxonomy: {} },
   coverage: {},         // framework -> clause -> { coverage, requirements, gaps, exceptions }
-  requirements: {},     // "std-x#1.1" -> { standard, ref, text, frameworks, gaps, exceptions }
+  requirements: {},     // "std-x#1.1" -> { standard, ref, text, frameworks, scope, gaps, exceptions }
+  objectives: {},       // "pol-x#3" -> { policy, ref, text, implemented_by: [{ standard, heading, requirements }] }
   publish: { destinations: {}, defaults: {} },
   schedule: [],
   frameworkAdrs: [],   // the framework's own ADRs, indexed by the build
@@ -54,6 +55,41 @@ export function coverageOf(fw) {
     total: refs.length,
     mapped: refs.filter(function(r) { return clauses[r].coverage === 'mapped'; }).length,
   };
+}
+
+/* An entry of a standard's `requirements` with a title and no text is a
+   heading over the requirements numbered under it. It is not a requirement:
+   nothing maps to it, proves it or is filed against it, and no count includes
+   it. The same rule as keel_lib.is_heading. */
+export function isHeading(req) {
+  return !!req && typeof req === 'object' && !!req.title && !req.text;
+}
+
+/* Requirement keys (`std-x#3.1.10`) or bare refs (`3.1.10`) in reading order:
+   by standard, then number by number, so 3.1.2 comes before 3.1.10. The same
+   rule as keel_lib.requirement_order. */
+export function compareRefs(a, b) {
+  const pa = String(a).split('#');
+  const pb = String(b).split('#');
+  const sa = pa.length > 1 ? pa[0] : '';
+  const sb = pb.length > 1 ? pb[0] : '';
+  if (sa !== sb) return sa < sb ? -1 : 1;
+  const na = pa[pa.length - 1].split('.');
+  const nb = pb[pb.length - 1].split('.');
+  for (let i = 0; i < Math.max(na.length, nb.length); i++) {
+    if (i >= na.length) return -1;
+    if (i >= nb.length) return 1;
+    const d = (parseInt(na[i], 10) || 0) - (parseInt(nb[i], 10) || 0);
+    if (d) return d;
+  }
+  return 0;
+}
+
+/* A scope from program/model/scopes.yml, by id; a stand-in carrying only the
+   id when the vocabulary does not declare it (check refs fails on that). */
+export function scopeById(id) {
+  const found = (state.model.scopes || []).find(function(s) { return s && s.id === id; });
+  return found || { id: id, name: id };
 }
 
 /* A gap is open until a write-once fact closes it. There is no status to read:

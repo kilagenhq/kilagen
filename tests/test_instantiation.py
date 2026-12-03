@@ -82,6 +82,18 @@ Define the minimum controls for access to production systems.
 """
 
 
+def setUpModule():
+    # In a pull request on GitHub the runner sets GITHUB_BASE_REF, and a bare
+    # `kilagen check` then runs `check history` against origin/<base>. The
+    # throwaway instances here are clones of nothing, so that check would fail
+    # on the runner and pass on a laptop. These tests are about a fresh
+    # program, not about a pull request; test_document_history covers that.
+    patcher = mock.patch.dict(os.environ)
+    patcher.start()
+    unittest.addModuleCleanup(patcher.stop)
+    os.environ.pop("GITHUB_BASE_REF", None)
+
+
 def _quiet(fn, *args, **kwargs):
     with contextlib.redirect_stdout(io.StringIO()) as out:
         with contextlib.redirect_stderr(io.StringIO()) as err:
@@ -175,6 +187,19 @@ class RealInstanceTests(unittest.TestCase):
         for expected in ("index.html", "registry.json", ".nojekyll",
                          "dashboard/index.html"):
             self.assertTrue((site / expected).is_file(), expected)
+
+    def test_build_serves_a_stylesheet_for_the_palette_with_or_without_one(self):
+        # index.html always links branding.css: without the instance's own
+        # the build writes an empty one, so no page load asks for a 404.
+        self._add_content()
+        served = self.instance / "_site" / "dashboard" / "branding.css"
+        _quiet(cli.cmd_build, argparse.Namespace(target=None))
+        self.assertTrue(served.is_file())
+        self.assertNotIn("--", served.read_text(encoding="utf-8"))
+        palette = ":root { --accent: #123456; }\n"
+        (self.instance / "program" / "branding.css").write_text(palette, encoding="utf-8")
+        _quiet(cli.cmd_build, argparse.Namespace(target=None))
+        self.assertEqual(served.read_text(encoding="utf-8"), palette)
 
     def test_the_program_arrives_with_one_capability_vocabulary(self):
         """The menu ships as a checklist, in one file, carrying no assessment.
