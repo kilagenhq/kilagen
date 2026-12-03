@@ -1355,9 +1355,18 @@ describe('A standard, four ways', () => {
       titled.querySelector('.doc-req-ref.clickable').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
       expect(titled.getAttribute('aria-expanded')).toBe('true');
 
+      entry.scope = 'cde'; live.scope = 'cde';
       await openStandard('requirements');
       const head = [...document.querySelectorAll('#main .req-heading')].find((h) => h.textContent.includes('Unique accounts'));
       expect(head.nextElementSibling.id).toBe('req-1_2');
+      // One number per clause: the record's, which copies the key; the
+      // heading carries the title alone, and the scope is not said twice.
+      expect(head.textContent).toBe('Unique accounts');
+      expect(head.querySelector('.req-heading-ref, .req-scope')).toBeNull();
+      const numbers = [...document.querySelectorAll('#main .req-heading-ref, #main .req-ref')]
+        .map((n) => n.textContent).filter((t) => t === '1.2');
+      expect(numbers).toEqual(['1.2']);
+      expect(document.getElementById('req-1_2').querySelectorAll('.req-scope').length).toBe(1);
 
       await openStandard('mappings');
       expect(document.querySelector('#main .mapping-req-title').textContent).toBe('Unique accounts');
@@ -1367,7 +1376,7 @@ describe('A standard, four ways', () => {
       expect(document.querySelector('#main .audit-req .req-title').textContent).toBe('Unique accounts');
       expect(errors).toEqual([]);
     } finally {
-      delete entry.title; delete live.title;
+      delete entry.title; delete live.title; delete entry.scope; delete live.scope;
     }
   });
 

@@ -144,8 +144,9 @@ function renderRequirements(container, fm) {
     const row = byKey[String(fm.id || '') + '#' + String(entry.ref || '')];
     if (!row) return;
     /* A requirement with a title opens a group like a heading does, and is
-       itself the first record in it. */
-    if (entry.title) container.appendChild(mkReqHeading(entry));
+       itself the first record in it: the number stays on the record, where
+       it copies the key and where a link lands. */
+    if (entry.title) container.appendChild(mkReqHeading(entry, { titleOnly: true }));
     const req = row.req;
     const live = state.requirements[row.key] || { gaps: [], exceptions: [] };
     const record = mkRecord();

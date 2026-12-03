@@ -177,12 +177,17 @@ export function mkScopeTag(scopeId) {
 }
 
 /* A heading among the requirements: its number and its title, set apart from
-   the records under it. It groups them and is nothing else. */
-export function mkReqHeading(req) {
+   the records under it. It groups them and is nothing else.
+
+   A requirement with a title passes `titleOnly`: its record follows at once
+   and carries the number and the scope, so the heading carries the title
+   alone rather than say them twice. */
+export function mkReqHeading(req, opts) {
+  const titleOnly = !!(opts && opts.titleOnly);
   const head = mk('h2', 'req-heading');
-  head.appendChild(mk('span', 'req-heading-ref', String(req.ref || '')));
+  if (!titleOnly) head.appendChild(mk('span', 'req-heading-ref', String(req.ref || '')));
   head.appendChild(mk('span', 'req-heading-title', String(req.title || '')));
-  const scope = mkScopeTag(req.scope);
+  const scope = titleOnly ? null : mkScopeTag(req.scope);
   if (scope) head.appendChild(scope);
   const impl = mkImplementsTag(req.implements);
   if (impl) head.appendChild(impl);
