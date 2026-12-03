@@ -12,12 +12,14 @@ import { go } from './nav.js';
  */
 
 /* A bare id, in the panel's voice. An id nobody can resolve says so rather
-   than pretending to be a link. */
-export function idLink(id) {
+   than pretending to be a link. `byTitle` shows the document's title instead,
+   with the id on hover: for prose, where a reader wants the name. */
+export function idLink(id, byTitle) {
   const fm = docById(id);
-  const el = mk('span', 'id-link', id);
+  const named = byTitle && fm && fm.title;
+  const el = mk('span', 'id-link', named ? String(fm.title) : id);
   if (fm) {
-    el.title = fm.title || '';
+    el.title = named ? id : (fm.title || '');
     mkClickable(el, function(e) { go('doc/' + fm.path, e); });
   } else {
     el.classList.add('id-link-missing');

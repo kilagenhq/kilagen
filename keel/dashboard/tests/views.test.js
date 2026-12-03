@@ -587,7 +587,7 @@ describe('Sections beneath a clause', () => {
     location.hash = 'compliance/pci_dss';
     renderCompliance('pci_dss');
     const row = mappedRow();
-    expect(row.querySelector('.clause-sections-count').textContent).toBe('1 of 2 sections');
+    expect(row.querySelector('.clause-sections-count').textContent).toBe('1 of 2 sections mapped');
     const tags = [...row.querySelectorAll('.clause-section')];
     expect(tags.map((t) => t.textContent)).toEqual(['8.2', '8.3']);
     expect(tags[0].classList.contains('clause-section-mapped')).toBe(true);
@@ -617,6 +617,26 @@ describe('Sections beneath a clause', () => {
     expect(errors).toEqual([]);
   });
 
+  it('gives no count when the clause is answered as a whole and no section is', async () => {
+    const { renderCompliance } = await import('../modules/views/compliance.js');
+    const sections = REGISTRY.coverage.pci_dss['8'].sections;
+    REGISTRY.coverage.pci_dss['8'].sections = { '8.2': { coverage: 'unmapped', requirements: [] }, '8.3': { coverage: 'unmapped', requirements: [] } };
+    try {
+      const { loadRegistry } = await import('../modules/data.js');
+      await loadRegistry();
+      location.hash = 'compliance/pci_dss';
+      renderCompliance('pci_dss');
+      const row = mappedRow();
+      // "0 of 2" beside a clause that a requirement answers reads as a contradiction.
+      expect(row.querySelector('.clause-sections-count')).toBeNull();
+      expect([...row.querySelectorAll('.clause-section')].map((t) => t.textContent)).toEqual(['8.2', '8.3']);
+    } finally {
+      REGISTRY.coverage.pci_dss['8'].sections = sections;
+      const { loadRegistry } = await import('../modules/data.js');
+      await loadRegistry();
+    }
+  });
+
   it('draws no section line for a clause without sections', async () => {
     const { renderCompliance } = await import('../modules/views/compliance.js');
     location.hash = 'compliance/pci_dss';
@@ -642,6 +662,17 @@ describe('The audit pack', () => {
     expect(text).toContain('Live exception');
     expect(text).toContain('exc-batch-account');
     expect(errors).toEqual([]);
+  });
+
+  it('names the standard before the requirement, so its number is not read as the clause\'s', async () => {
+    const { renderAudit } = await import('../modules/views/audit.js');
+    renderAudit('pci_dss');
+    const record = document.querySelector('#main .audit-req');
+    const first = record.firstElementChild;
+    expect(first.className).toBe('audit-req-source');
+    expect(first.querySelector('.audit-req-standard').textContent).toBe('Access Control');
+    expect(first.querySelector('.audit-req-id').textContent).toBe('std-access-control');
+    expect(first.nextElementSibling.className).toBe('req-head');
   });
 
   it('says plainly where a clause has nothing behind it', async () => {
@@ -887,7 +918,11 @@ describe('Document', () => {
     expect(heads[1].getAttribute('aria-expanded')).toBe('true');
     const rows = [...document.querySelectorAll('#main .doc-history tbody tr')];
     expect(rows.map((r) => r.querySelector('.doc-history-version').textContent)).toEqual(['1.1', '1', '']);
-    expect(rows[0].querySelector('.doc-history-approvers .id-link').textContent).toBe('role-owner');
+    // Approvers by name, the id on hover, and still a link to the role.
+    const approver = rows[0].querySelector('.doc-history-approvers .id-link');
+    expect(approver.textContent).toBe('Owner');
+    expect(approver.title).toBe('role-owner');
+    expect(approver.getAttribute('role')).toBe('link');
     const origin = rows[2].querySelector('a');
     expect(origin.textContent).toBe('Original document');
     expect(origin.getAttribute('href')).toBe('https://docs.example.com/original-policy');

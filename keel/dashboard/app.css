@@ -1693,9 +1693,9 @@ button.stat-counter:focus-visible { outline: 2px solid var(--accent); outline-of
 
 /* The audit pack draws the same requirement record the standard's page does,
    so it needs only what is specific to a printed document: where the
-   requirement came from, on one line. */
-.audit-req-source { display: flex; flex-wrap: wrap; gap: var(--space-lg); align-items: baseline; font-size: var(--text-xs); color: var(--fg3); }
-.audit-req-standard { color: var(--fg2); }
+   requirement came from, on one line above it. */
+.audit-req-source { display: flex; flex-wrap: wrap; gap: var(--space-lg); align-items: baseline; font-size: var(--text-xs); color: var(--fg3); margin-bottom: var(--space-sm); }
+.audit-req-standard { color: var(--fg); font-size: var(--text-sm); font-weight: 600; }
 .audit-req-id { font-family: var(--mono); }
 
 /* ============================================================

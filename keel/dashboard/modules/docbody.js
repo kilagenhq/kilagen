@@ -134,7 +134,7 @@ export function historySection(fm) {
     const approvers = mk('td', 'doc-history-approvers');
     (Array.isArray(row.approvedBy) ? row.approvedBy : []).forEach(function(role, index) {
       if (index) approvers.appendChild(document.createTextNode(', '));
-      approvers.appendChild(idLink(String(role)));
+      approvers.appendChild(idLink(String(role), true));
     });
     tr.appendChild(approvers);
     tbody.appendChild(tr);

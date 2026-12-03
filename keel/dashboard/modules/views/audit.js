@@ -78,11 +78,11 @@ function requirementBlock(container, ref) {
 
   const record = mkRecord();
   record.classList.add('audit-req');
-  const scope = mkScopeTag(entry.scope);
-  record.appendChild(mkRecordHead(String(entry.ref || ref), ref, entry.text, scope ? [scope] : null));
 
   /* Which document this came from, and whether anybody has looked at it
-     lately — the two things an auditor asks before reading the requirement. */
+     lately — the two things an auditor asks before reading the requirement.
+     It goes first: under a clause of the framework, a bare "4.4" reads as
+     the framework's own number, not the standard's. */
   const source = mk('div', 'audit-req-source');
   const title = mk('span', 'audit-req-standard',
     (standard && standard.title) ? standard.title : entry.standard);
@@ -94,7 +94,9 @@ function requirementBlock(container, ref) {
   if (standard && standard.last_reviewed) {
     source.appendChild(mk('span', '', 'last reviewed ' + standard.last_reviewed));
   }
-  record.appendChild(mkRecordRow('From', source));
+  record.appendChild(source);
+  const scope = mkScopeTag(entry.scope);
+  record.appendChild(mkRecordHead(String(entry.ref || ref), ref, entry.text, scope ? [scope] : null));
 
   /* What an auditor asks in two moves: how do you show it, then show me. */
   const how = requirement && requirement.how_demonstrated;

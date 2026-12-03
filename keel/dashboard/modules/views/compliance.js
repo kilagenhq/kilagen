@@ -186,7 +186,13 @@ function sectionLine(sections, clauseNames) {
   refs.sort(function(a, b) { return a.localeCompare(b, undefined, { numeric: true }); });
   const reached = refs.filter(function(ref) { return sections[ref].coverage === 'mapped'; }).length;
   const line = mk('div', 'clause-sections');
-  line.appendChild(mk('span', 'clause-sections-count', reached + ' of ' + refs.length + ' sections'));
+  /* Only when a requirement maps to a section: "0 of 7" beside a clause that
+     requirements answer as a whole reads as a contradiction. */
+  if (reached) {
+    const count = mk('span', 'clause-sections-count', reached + ' of ' + refs.length + ' sections mapped');
+    count.title = 'Sections of this clause that a requirement maps to directly, highlighted below';
+    line.appendChild(count);
+  }
   refs.forEach(function(ref) {
     const mapped = sections[ref].coverage === 'mapped';
     const tag = mk('span', 'clause-section' + (mapped ? ' clause-section-mapped' : ''), ref);
