@@ -983,7 +983,9 @@ describe('Document', () => {
   it('shows on a standard what it implements, and through which heading', async () => {
     await openStandard('requirements');
     const tag = document.querySelector('#main .req-heading .req-implements .objective-link');
-    expect(tag.textContent).toBe('pol-info-sec#1');
+    // The policy and the number, not the id; the id and the text on hover.
+    expect(tag.textContent).toBe('Information Security, objective 1');
+    expect(tag.title).toContain('pol-info-sec#1');
     expect(tag.title).toContain('Every account belongs to one person.');
     expect(right()).toContain('Implements');
     expect(right()).toContain('through 1 Accounts');
@@ -993,7 +995,9 @@ describe('Document', () => {
 
   it('marks a reference to an objective that does not exist', async () => {
     const { objectiveLink } = await import('../modules/doclink.js');
-    expect(objectiveLink('pol-info-sec#9').classList.contains('id-link-missing')).toBe(true);
+    const missing = objectiveLink('pol-info-sec#9');
+    expect(missing.classList.contains('id-link-missing')).toBe(true);
+    expect(missing.textContent).toBe('pol-info-sec#9');
   });
 
   it('draws no History for a document that has none', async () => {
@@ -1287,7 +1291,7 @@ describe('A standard, four ways', () => {
     const reqs = body.querySelector('.doc-reqs-head');
     const heading = body.querySelector('h3.doc-req-heading');
     expect(heading.textContent).toContain('1 Accounts');
-    expect(heading.querySelector('.objective-link').textContent).toBe('pol-info-sec#1');
+    expect(heading.querySelector('.objective-link').textContent).toBe('Information Security, objective 1');
     expect(reqs.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const refs = [...body.querySelectorAll('.doc-req .doc-req-ref')].map((r) => r.textContent);
     expect(refs).toEqual(['1.2', '1.3']);

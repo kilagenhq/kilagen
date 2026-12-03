@@ -28,15 +28,21 @@ export function idLink(id, byTitle) {
   return el;
 }
 
-/* An objective of a policy, `pol-x#3`: the reference as written, going to
-   the policy, with the objective's text on hover. One that does not resolve
-   says so, like an id. */
+/* An objective of a policy, `pol-x#3`: named by its policy and number
+   ("Information Security Policy, objective 3"), going to the policy, with the
+   reference and the objective's text on hover. The text itself would wrap
+   beside a heading; the id says nothing to a reader. One that does not
+   resolve shows the reference as written, and says so. */
 export function objectiveLink(key) {
   const objective = state.objectives && state.objectives[key];
   const fm = docById(String(key).split('#')[0]);
-  const el = mk('span', 'id-link objective-link', String(key));
-  if (fm && objective) {
-    el.title = (fm.title || fm.id) + ' \u2014 ' + String(objective.text || '');
+  const named = fm && objective;
+  const el = mk('span', 'id-link objective-link', named
+    ? (fm.title || fm.id) + ', objective ' + String(key).split('#')[1]
+    : String(key));
+  if (named) {
+    /* A tooltip is plain text: markdown emphasis would show as asterisks. */
+    el.title = String(key) + ' \u2014 ' + String(objective.text || '').replace(/\*\*|__|`/g, '').trim();
     mkClickable(el, function(e) { go('doc/' + fm.path, e); });
   } else {
     el.classList.add('id-link-missing');
