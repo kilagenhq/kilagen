@@ -29,8 +29,8 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from .keel_lib import (get_warnings, load_model, report_block, reset_warnings,
-                       requirements_of, scan_documents)
+from .keel_lib import (first_line, get_warnings, load_model, report_block, requirement_order,
+                       reset_warnings, requirements_of, scan_documents)
 
 # How long a piece of evidence stays good, in the closed set schedule.yml
 # already uses for recurrence. One vocabulary of periodicity, not two.
@@ -90,7 +90,7 @@ def collect(documents: list[dict], model: dict | None = None,
                             if isinstance(ref_id, str) and ref_id in catalog]
                 if not declared:
                     found["unproven"].append(
-                        (f"{standard}#{ref}", str(req.get("text", "")).strip()[:60]))
+                        (f"{standard}#{ref}", first_line(req.get("text", ""))[:60]))
                 for ref_id in declared:
                     used.setdefault(ref_id, []).append((standard, ref))
 
@@ -132,6 +132,8 @@ def collect(documents: list[dict], model: dict | None = None,
 
     for bucket in found.values():
         bucket.sort()
+    # By number, so #3.2 comes before #3.10.
+    found["unproven"].sort(key=lambda item: requirement_order(item[0]))
     return found
 
 

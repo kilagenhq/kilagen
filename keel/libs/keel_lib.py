@@ -718,6 +718,18 @@ def requirement_order(key: str) -> tuple:
     return (std, parts, ref)
 
 
+def first_line(text) -> str:
+    """The first non-blank line of a requirement's text, as tables and reports show it.
+
+    A text written as a literal block may hold a list or a table; one line of
+    a report is for its opening sentence.
+    """
+    for line in str(text or "").splitlines():
+        if line.strip():
+            return line.strip()
+    return ""
+
+
 def has_title(req) -> bool:
     """Whether an entry carries a title: a heading, or a requirement whose clause has one.
 
