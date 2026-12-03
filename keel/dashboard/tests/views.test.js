@@ -1574,11 +1574,18 @@ describe('Slicing by standard', () => {
     expect(errors).toEqual([]);
   });
 
-  it('cuts a framework down to the clauses the requirements of one scope reach', async () => {
+  it('cuts a framework down to what applies in one scope, the general requirements included', async () => {
     const { renderCompliance } = await import('../modules/views/compliance.js');
+    const { loadRegistry } = await import('../modules/data.js');
+    const scopes = REGISTRY.model.scopes;
+    const general = REGISTRY.requirements['std-access-control#1.2'];
     REGISTRY.coverage.pci_dss['7'] = { coverage: 'mapped', requirements: ['std-access-control#1.3'], gaps: [], exceptions: [] };
+    REGISTRY.model.scopes = scopes.concat([{ id: 'corp', name: 'Corporate network', description: 'Offices.' }]);
+    REGISTRY.requirements['std-access-control#1.2'] = Object.assign({}, general, { scope: 'corp' });
+    // The rows of the clause table, header left out, each clause once.
+    const clausesShown = () => [...new Set([...document.querySelectorAll('#main .compliance-table tr')]
+      .map((r) => r.textContent).filter((t) => t.indexOf('Clause') !== 0))];
     try {
-      const { loadRegistry } = await import('../modules/data.js');
       await loadRegistry();
       location.hash = 'compliance/pci_dss';
       renderCompliance('pci_dss');
@@ -1586,17 +1593,44 @@ describe('Slicing by standard', () => {
       expect(names.join(' ')).toContain('Scope');
       location.hash = 'compliance/pci_dss?scope=cde';
       renderCompliance('pci_dss');
-      // Clause 7 is reached by 1.3, which applies to the CDE; clause 8 by 1.2, which applies everywhere.
-      const rows = [...document.querySelectorAll('#main .compliance-table tbody tr, #main .compliance-table tr')]
-        .map((r) => r.textContent).filter((t) => t.indexOf('Clause') !== 0);
-      expect(rows.length).toBeGreaterThan(0);
-      expect(rows.every((t) => t.indexOf('1.3') !== -1)).toBe(true);
-      expect(rows.some((t) => t.indexOf('1.2') !== -1)).toBe(false);
+      // Clause 7 is reached by 1.3, written for the CDE; clause 8 only by 1.2, written for the offices.
+      let rows = clausesShown();
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toContain('1.3');
       expect(main()).toContain('Cardholder data environment');
       expect(main()).toContain('clauses are reached by the selected requirements');
+      // Without a scope, 1.2 applies everywhere, so in the CDE too.
+      REGISTRY.requirements['std-access-control#1.2'] = general;
+      REGISTRY.requirements['std-access-control#1.4'] = { standard: 'std-access-control', ref: '1.4', scope: 'corp', text: 'Office badges.', gaps: [], exceptions: [] };
+      REGISTRY.coverage.pci_dss['7'].requirements = ['std-access-control#1.3', 'std-access-control#1.4'];
+      await loadRegistry();
+      renderCompliance('pci_dss');
+      rows = clausesShown();
+      expect(rows).toHaveLength(2);
+      expect(rows.some((t) => t.indexOf('1.2') !== -1)).toBe(true);
       expect(errors).toEqual([]);
     } finally {
       REGISTRY.coverage.pci_dss['7'] = { coverage: 'unmapped', posture: 'not-assessed', requirements: [], gaps: [], exceptions: [] };
+      REGISTRY.model.scopes = scopes;
+      REGISTRY.requirements['std-access-control#1.2'] = general;
+      delete REGISTRY.requirements['std-access-control#1.4'];
+      await loadRegistry();
+    }
+  });
+
+  it('offers no scope filter while one scope is in use, since every requirement applies in it', async () => {
+    const { renderCompliance } = await import('../modules/views/compliance.js');
+    const { loadRegistry } = await import('../modules/data.js');
+    REGISTRY.coverage.pci_dss['7'] = { coverage: 'mapped', requirements: ['std-access-control#1.3'], gaps: [], exceptions: [] };
+    try {
+      await loadRegistry();
+      location.hash = 'compliance/pci_dss';
+      renderCompliance('pci_dss');
+      const names = [...document.querySelectorAll('#main .filter-facet-btn')].map((b) => b.textContent);
+      expect(names.join(' ')).not.toContain('Scope');
+    } finally {
+      REGISTRY.coverage.pci_dss['7'] = { coverage: 'unmapped', posture: 'not-assessed', requirements: [], gaps: [], exceptions: [] };
+      await loadRegistry();
     }
   });
 

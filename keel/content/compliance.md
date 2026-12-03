@@ -73,9 +73,13 @@ scopes:
 ```
 
 The file is optional, like `systems.yml`: `kilagen check refs` asks for it only
-once a scope is used. The dashboard labels a scoped requirement, and a
-framework's page in Compliance can be narrowed to the clauses that requirements
-of one scope reach.
+once a scope is used. The dashboard labels a scoped requirement. Once two scopes
+are in use, a framework's page in Compliance can be narrowed to what applies in
+one of them: the requirements written for it, and those with no scope, which
+apply everywhere.
+
+A scope is not a framework. A requirement mapped to PCI DSS that binds the whole
+company takes no scope; `frameworks` already says what it answers.
 
 A `ref` deeper than three levels (`3.1.2.4`) passes, with a note from `kilagen
 check refs`: such a clause is usually one point of a list, and reads better in

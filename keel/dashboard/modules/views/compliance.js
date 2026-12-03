@@ -267,23 +267,35 @@ function standardsMapping(fw) {
   });
 }
 
+/* Whether a requirement applies in one of the scopes picked. A requirement
+   with no scope applies everywhere, so in every scope too: "what applies in
+   the cardholder data environment" is the general requirements plus the ones
+   written for it alone. */
+function appliesIn(key, scopes) {
+  const scope = (state.requirements[key] || {}).scope;
+  return !scope || scopes.indexOf(scope) !== -1;
+}
+
 /* The scopes the requirements mapped to this framework apply to, each with
-   how many clauses its requirements reach. Only scopes in use: a filter that
-   empties the page teaches nothing. */
+   how many clauses apply in it. Offered only when two or more are in use:
+   with one, every requirement applies in it and the filter would change
+   nothing. */
 function scopesMapping(fw) {
-  const tally = {};
   const clauses = state.coverage[fw] || {};
+  const inUse = {};
   Object.keys(clauses).forEach(function(ref) {
     (clauses[ref].requirements || []).forEach(function(key) {
       const scope = (state.requirements[key] || {}).scope;
-      if (!scope) return;
-      tally[scope] = tally[scope] || {};
-      tally[scope][ref] = true;
+      if (scope) inUse[scope] = true;
     });
   });
-  return Object.keys(tally).sort().map(function(id) {
-    const scope = scopeById(id);
-    return { value: id, label: scope.name || id, count: Object.keys(tally[id]).length };
+  const ids = Object.keys(inUse).sort();
+  if (ids.length < 2) return [];
+  return ids.map(function(id) {
+    const reached = Object.keys(clauses).filter(function(ref) {
+      return (clauses[ref].requirements || []).some(function(key) { return appliesIn(key, [id]); });
+    });
+    return { value: id, label: scopeById(id).name || id, count: reached.length };
   });
 }
 
@@ -330,16 +342,16 @@ function renderDetail(fw) {
      standard and per clause here, and never from one to the other. */
   const params = splitHash(getHash()).params;
   const selected = (params.standard || '').split(',').filter(Boolean);
-  /* And by where the requirements apply: "what of PCI do the cardholder data
-     environment's requirements reach" is the scoped half of the same question. */
+  /* And by where the requirements apply: "what of PCI applies in the
+     cardholder data environment" is the scoped half of the same question. */
   const scopes = (params.scope || '').split(',').filter(Boolean);
   const filtered = selected.length > 0 || scopes.length > 0;
   /* A clause is in scope when a requirement mapped to it passes every filter:
-     from a selected standard, and applying to a selected scope. With nothing
+     from a selected standard, and applying in a selected scope. With nothing
      selected every clause is, which is the unfiltered view. */
   const passes = function(key) {
     if (selected.length && selected.indexOf(String(key).split('#')[0]) === -1) return false;
-    if (scopes.length && scopes.indexOf((state.requirements[key] || {}).scope) === -1) return false;
+    if (scopes.length && !appliesIn(key, scopes)) return false;
     return true;
   };
   const inScope = function(ref) {
