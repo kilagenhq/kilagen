@@ -270,8 +270,10 @@ export function makeCollapsible(body, container, opts) {
   /* A section that must start closed (History) is collapsible even when it
      is the only one: shown open, it would be the first thing anybody reads. */
   if (headings.length < 2 && !options.closed) return null;
-  /* The section that opens is the first one that is not held closed. */
+  /* The section that opens is the first one that is not held closed, and
+     any the caller holds open besides it (a standard's requirements). */
   const firstOpen = headings.findIndex(function(h) { return h !== options.closed; });
+  const heldOpen = options.open || [];
 
   const sections = [];
   headings.forEach(function(heading, index) {
@@ -303,7 +305,7 @@ export function makeCollapsible(body, container, opts) {
 
     /* Only the top level starts folded: opening a section shows all of it,
        and its subsections fold from there. */
-    const open = nested || index === firstOpen;
+    const open = nested || index === firstOpen || heldOpen.indexOf(heading) !== -1;
     heading.setAttribute('aria-expanded', open ? 'true' : 'false');
     section.hidden = !open;
 

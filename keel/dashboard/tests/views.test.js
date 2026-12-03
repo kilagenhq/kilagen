@@ -1342,6 +1342,27 @@ describe('A standard, four ways', () => {
     }
   });
 
+  it('opens the requirements of a standard with the first section of its text', async () => {
+    const { state } = await import('../modules/state.js');
+    const fm = state.fmCache['standards/std-access-control.md'];
+    const history = fm.history;
+    fm.history = [{ version: '1', date: '2026-01-01', change: 'First issue.' }];
+    try {
+      state.bodyCache['standards/std-access-control.md'] = '## Purpose\n\nWhy.\n\n## Scope\n\nWhere.';
+      await openStandard();
+      const state_ = () => Object.fromEntries([...document.querySelectorAll('#main .doc-body h2.doc-section-head')]
+        .map((h) => [h.textContent, h.getAttribute('aria-expanded')]));
+      expect(state_()).toEqual({ History: 'false', Purpose: 'true', Scope: 'false', Requirements: 'true' });
+      // No body at all: the requirements are what opens, not two closed sections.
+      state.bodyCache['standards/std-access-control.md'] = '';
+      await openStandard();
+      expect(state_()).toEqual({ History: 'false', Requirements: 'true' });
+      expect(errors).toEqual([]);
+    } finally {
+      fm.history = history;
+    }
+  });
+
   it('folds a ### inside its ##, not beside it', async () => {
     const { state } = await import('../modules/state.js');
     state.bodyCache['standards/std-access-control.md'] = '## Purpose\n\nWhy.\n\n### Detail\n\nMore.';

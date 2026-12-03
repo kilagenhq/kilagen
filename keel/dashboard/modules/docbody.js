@@ -49,10 +49,15 @@ export function renderDocBody(container, path, title, opts) {
     const fm = state.fmCache[path];
     const history = historySection(fm);
     if (history) prependSection(node, history);
-    requirementsSection(fm, opts || {}).forEach(function(el) { node.appendChild(el); });
+    const requirements = requirementsSection(fm, opts || {});
+    requirements.forEach(function(el) { node.appendChild(el); });
     objectivesSection(fm).forEach(function(el) { node.appendChild(el); });
     card.appendChild(node);
-    makeCollapsible(node, card, history ? { closed: history[0], closedTakes: history.slice(1) } : null);
+    /* In a standard the requirements are the document: they start open, like
+       the first section of the text, and a standard with no body opens on them. */
+    const folding = { open: requirements.length ? [requirements[0]] : [] };
+    if (history) { folding.closed = history[0]; folding.closedTakes = history.slice(1); }
+    makeCollapsible(node, card, folding);
   }
 
   if (typeof state.bodyCache[path] === 'string') {
