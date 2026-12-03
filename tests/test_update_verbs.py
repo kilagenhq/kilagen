@@ -129,7 +129,47 @@ class MigrateTests(unittest.TestCase):
         with self.assertRaises(cli.CommandError) as caught:
             _quiet(cli.cmd_migrate, argparse.Namespace(apply=True))
         self.assertIn("uncommitted changes", str(caught.exception))
+        # It names what blocks it, an untracked folder file by file.
+        self.assertIn("scratch.txt", str(caught.exception))
         self.assertEqual(self._config()["schema_version"], 1)
+
+    def test_an_untracked_folder_is_named_file_by_file(self):
+        (self.instance / "notes").mkdir()
+        (self.instance / "notes" / "a.md").write_text("a\n")
+        with self.assertRaises(cli.CommandError) as caught:
+            _quiet(cli.cmd_migrate, argparse.Namespace(apply=True))
+        self.assertIn("notes/a.md", str(caught.exception))
+
+    def test_a_migration_that_touches_no_document_needs_only_config_clean(self):
+        # Already migrated in content: the step affects no file, and only the
+        # schema_version stamp is left to write.
+        (self.instance / "program" / "migrated.txt").write_text("schema 2\n")
+        _git("add", "-A", cwd=self.instance)
+        _git("commit", "-qm", "content already there", cwd=self.instance)
+        (self.instance / "scratch.txt").write_text("unrelated work\n")
+        status, _ = _quiet(cli.cmd_migrate, argparse.Namespace(apply=True))
+        self.assertEqual(status, 0)
+        self.assertEqual(self._config()["schema_version"], 2)
+
+    def test_a_step_that_refuses_says_so_without_a_traceback(self):
+        def refuse(program, dry_run):
+            raise migrations.MigrationError("destination exists")
+        step = migrations.Migration(name="m002_test", from_version=1, to_version=2, apply=refuse)
+        migrations.discover = lambda: [step]
+        with self.assertRaises(cli.CommandError) as caught:
+            _quiet(cli.cmd_migrate, argparse.Namespace(apply=True))
+        self.assertIn("m002_test refused to run: destination exists", str(caught.exception))
+
+    def test_a_migration_that_touches_no_document_still_needs_config_clean(self):
+        (self.instance / "program" / "migrated.txt").write_text("schema 2\n")
+        _git("add", "-A", cwd=self.instance)
+        _git("commit", "-qm", "content already there", cwd=self.instance)
+        config = self.instance / "program" / "config.yml"
+        config.write_text(config.read_text() + "\n# my edit\n")
+        with self.assertRaises(cli.CommandError) as caught:
+            _quiet(cli.cmd_migrate, argparse.Namespace(apply=True))
+        self.assertIn("program/config.yml", str(caught.exception))
+        self.assertIn("only that file has to be clean", str(caught.exception))
 
     def test_apply_migrates_and_stamps_the_new_version(self):
         status, _ = _quiet(cli.cmd_migrate, argparse.Namespace(apply=True))

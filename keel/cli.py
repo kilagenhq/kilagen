@@ -869,8 +869,21 @@ def cmd_migrate(args: argparse.Namespace) -> int:
             )
         has_head = subprocess.run(["git", "rev-parse", "--verify", "-q", "HEAD"],
                                   capture_output=True).returncode == 0
-        status = subprocess.run(["git", "status", "--porcelain"],
-                                capture_output=True, text=True)
+        # A migration that rewrites no document changes config.yml alone (the
+        # stamp), so that file is the only one whose diff it could be mixed
+        # with. The dry runs say which case this is; they write nothing.
+        touches = False
+        for step in steps:
+            try:
+                if step.apply(keel_lib.PROGRAM, dry_run=True):
+                    touches = True
+                    break
+            except migrations.MigrationError as exc:
+                raise CommandError(f"{step.name} refused to run: {exc}") from None
+        status = subprocess.run(
+            ["git", "status", "--porcelain", "--untracked-files=all"]
+            + ([] if touches else ["--", str(config)]),
+            capture_output=True, text=True)
         if status.returncode != 0:
             # An empty stdout from a *failed* git status is not a clean tree.
             # A held index.lock, a corrupt index or a dubious-ownership refusal
@@ -880,11 +893,16 @@ def cmd_migrate(args: argparse.Namespace) -> int:
                 "'git status' failed, so this migration's diff cannot be shown to "
                 f"be reviewable: {status.stderr.strip() or 'no output'}"
             )
-        dirty = status.stdout.strip()
+        dirty = [line[3:] for line in status.stdout.splitlines() if line.strip()]
         if dirty and has_head:
+            shown = "\n  ".join(dirty[:20])
+            more = f"\n  ... and {len(dirty) - 20} more" if len(dirty) > 20 else ""
             raise CommandError(
                 "the working tree has uncommitted changes; commit or stash them so "
                 "the migration's diff stands on its own"
+                + ("" if touches else " (this migration rewrites only program/config.yml, "
+                   "so only that file has to be clean)")
+                + f":\n  {shown}{more}"
             )
 
     print(f"schema {declared} -> {SCHEMA_VERSION}\n")
