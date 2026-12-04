@@ -176,18 +176,20 @@ export function frameworkBars(groups, statsOf, onSelect) {
 }
 
 /* What the picture is, said next to the picture. A wheel invites being read
-   as a score; this is the sentence that says what it actually encodes. */
-export function wheelCaption() {
+   as a score; this is the sentence that says what it actually encodes. It
+   names what the framework is counted by (clauses, sections, or both), as the
+   bars and the ratios beside it do. */
+export function wheelCaption(unit) {
   const note = mk('p', 'fw-wheel-caption');
   note.textContent = 'Each slice is a group the framework publishes, in its own colour, '
-    + 'sized by how many clauses it holds and labelled with how many of them have a '
+    + 'sized by how many ' + (unit || 'clauses') + ' it holds and labelled with how many of them have a '
     + 'requirement mapped. Colour is identity, not score.';
   return note;
 }
 
-export function barsCaption() {
+export function barsCaption(unit) {
   const note = mk('p', 'fw-wheel-caption');
   note.textContent = 'One row per group the framework publishes, showing how many of its '
-    + 'clauses have a requirement mapped. Colour is identity, not score.';
+    + (unit || 'clauses') + ' have a requirement mapped. Colour is identity, not score.';
   return note;
 }

@@ -508,7 +508,7 @@ function renderDetail(fw) {
       const wrap = mk('div', radial ? 'fw-wheel-wrap' : 'fw-bars-wrap');
       wrap.appendChild(figure);
       mainEl.appendChild(wrap);
-      mainEl.appendChild(radial ? wheelCaption() : barsCaption());
+      mainEl.appendChild(radial ? wheelCaption(s.unit) : barsCaption(s.unit));
     }
 
     groups.forEach(function(group) {
