@@ -531,8 +531,25 @@ describe('Compliance', () => {
     expect(bars[0].querySelector('.fw-bar-fill').style.background).toBe('rgb(91, 127, 166)');
     expect(main()).toContain('Implement Strong Access Control Measures');
     expect(main()).toContain('Colour is identity, not score');
+    // The caption counts what the bars count: 7 by itself, 8 by its sections.
+    expect(main()).toContain('how many of its clauses and sections have a requirement mapped');
     const link = document.querySelector('#right .fw-resource-link');
     expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(errors).toEqual([]);
+  });
+
+  it('says sections under the bars when the framework is counted by sections', async () => {
+    const { renderCompliance } = await import('../modules/views/compliance.js');
+    // Without 7, every clause left is counted by its sections. New objects,
+    // so the shared fixture keeps 7 for the tests after this one.
+    state.coverage = { ...state.coverage, pci_dss: { '8': state.coverage.pci_dss['8'] } };
+    const fw = state.frameworks.pci_dss;
+    const group = { ...fw.groups[0], clauses: fw.groups[0].clauses.filter((c) => c.ref !== '7') };
+    state.frameworks = { ...state.frameworks, pci_dss: { ...fw, groups: [group] } };
+    renderCompliance('pci_dss');
+    const caption = document.querySelector('#main .fw-wheel-caption').textContent;
+    expect(caption).toContain('how many of its sections have a requirement mapped');
+    expect(caption).not.toContain('clauses');
     expect(errors).toEqual([]);
   });
 
@@ -547,6 +564,8 @@ describe('Compliance', () => {
     renderCompliance('pci_dss');
     expect(document.querySelectorAll('#main .fw-wheel-slice').length).toBeGreaterThan(0);
     expect(document.querySelectorAll('#main .fw-bar-row').length).toBe(0);
+    // The caption under the wheel counts what the slices count.
+    expect(main()).toContain('sized by how many clauses and sections it holds');
     expect(errors).toEqual([]);
   });
 
