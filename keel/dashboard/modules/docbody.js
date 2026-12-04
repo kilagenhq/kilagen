@@ -5,7 +5,7 @@ import { isHeading, docById } from './state.js';
 import { mkScopeTag, mkImplementsTag } from './requirement.js';
 import { safeFetch, hookLinks, safeUrl } from './security.js';
 import { go } from './nav.js';
-import { idLink } from './doclink.js';
+import { idLink, originLabel } from './doclink.js';
 
 /* The document's own words, fetched once.
  *
@@ -129,13 +129,14 @@ export function historySection(fm) {
     const change = mk('td', 'doc-history-change');
     if (row.origin) {
       const href = safeUrl(row.origin.url);
+      const name = originLabel(row.origin);
       if (href) {
-        const link = mk('a', 'source-link', 'Original document');
+        const link = mk('a', 'source-link', name);
         link.href = href; link.target = '_blank'; link.rel = 'noopener noreferrer';
         link.title = String(row.origin.url);
         change.appendChild(link);
       } else {
-        change.appendChild(mk('span', 'id-link-missing', 'Original document: ' + String(row.origin.url || '')));
+        change.appendChild(mk('span', 'id-link-missing', name + ': ' + String(row.origin.url || '')));
       }
       if (row.origin.date) {
         change.appendChild(document.createTextNode(', migrated on ' + String(row.origin.date)));
@@ -145,10 +146,13 @@ export function historySection(fm) {
     }
     tr.appendChild(change);
     const approvers = mk('td', 'doc-history-approvers');
-    (Array.isArray(row.approvedBy) ? row.approvedBy : []).forEach(function(role, index) {
+    const roles = Array.isArray(row.approvedBy) ? row.approvedBy : [];
+    roles.forEach(function(role, index) {
       if (index) approvers.appendChild(document.createTextNode(', '));
       approvers.appendChild(idLink(String(role), true));
     });
+    /* An empty cell reads like a gap in the table; say what it means. */
+    if (!roles.length && !row.origin) approvers.appendChild(mk('span', 'doc-history-unapproved', 'Not approved'));
     tr.appendChild(approvers);
     tbody.appendChild(tr);
   });
@@ -226,6 +230,8 @@ export function requirementsSection(fm, opts) {
       h.appendChild(ref);
       h.appendChild(document.createTextNode(' ' + String(req.title)));
       if (scope) h.appendChild(scope);
+      const titledImpl = mkImplementsTag(req.implements);
+      if (titledImpl) h.appendChild(titledImpl);
       place(h);
       row.appendChild(mk('span', 'doc-req-ref'));
     } else {
@@ -277,7 +283,7 @@ function implementerRow(impl) {
     (std && std.title ? std.title : impl.standard));
   if (impl.heading) {
     const heading = std && (std.requirements || []).find(function(r) {
-      return isHeading(r) && String(r.ref) === String(impl.heading);
+      return r && r.title && String(r.ref) === String(impl.heading);
     });
     name.textContent += ' \u2014 ' + impl.heading + (heading && heading.title ? ' ' + heading.title : '');
   }

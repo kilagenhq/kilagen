@@ -29,12 +29,12 @@ Two optional fields on every document type.
 
 `history` is the revision table, newest entry first, each entry a `version`, a `date`, a `change` and, when there was one, `approved_by` (roles). It is checked in two places:
 
-- **On the file** (`kilagen check refs`): the top entry is the document's `version`, the dates never go back down the table, and every approver is a role that exists.
+- **On the file** (`kilagen check refs`): the top entry is the document's `version`, the dates never go back down the table, and every approver is a role that exists. It also notes, without failing, an `active` document whose text in force was never approved: the newest entry has no approver, once the entry dated on the day of a `migrated_from` is passed over, because that one records the move and not an approval of the text. No new field marks the migration entry; its date already does.
 - **Against the base branch** (`kilagen check history`): an entry that exists on the base is still there, unchanged, at the bottom of the table; and a change of `version` or `last_reviewed` comes with at least one new entry on top. It reads the base from `--base` or, in a GitHub pull request, from `GITHUB_BASE_REF`, and compares with the point where the branch left it (`git merge-base`), so an entry the base gained since is not blamed on the branch; with neither it is skipped and says so. The scaffold's lint workflow runs it with the full history fetched.
 
 The rule applies only to a document that carries `history` on either side: the field is optional, and a document that never adopted it is not held to it.
 
-The dashboard draws the table as the first section of the document, under the title and closed, so the first section of the text is the one that opens. Printing a document expands every section, so a printed or saved-as-PDF copy carries the table at the top.
+The dashboard draws the table as the first section of the document, under the title and closed, with "Not approved" where an entry has no approver, so the first section of the text is the one that opens. Printing a document expands every section, so a printed or saved-as-PDF copy carries the table at the top.
 
 ## What it deliberately does not do
 

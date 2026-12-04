@@ -154,7 +154,7 @@ export function mkRecordHead(ref, key, text, badges, title) {
 
 export function mkRecord() { return mk('div', 'req-record'); }
 
-/* The policy objectives a heading implements, each going to its policy. */
+/* The policy objectives an entry with a title implements, each going to its policy. */
 export function mkImplementsTag(value) {
   const keys = implementsOf(value);
   if (!keys.length) return null;

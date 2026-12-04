@@ -106,10 +106,9 @@ def main(strict: bool = False) -> int:
 
     attention = found["overdue"] + found["expired"] + found["stale_gaps"]
     if warnings:
-        print(f"\nFAILED — {len(warnings)} document(s) could not be read and were "
-              f"skipped, so this report is incomplete:")
-        for warning in warnings:
-            print(f"  {warning}")
+        # A count, not a list: each file was named when it was met.
+        print(f"\nFAILED — {warnings} document(s) could not be read and were "
+              f"skipped, so this report is incomplete.")
         return 1
     if not attention:
         print("\nPASSED — nothing overdue")

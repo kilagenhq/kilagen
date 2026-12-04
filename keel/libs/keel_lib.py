@@ -128,6 +128,19 @@ MODEL = PROGRAM / "model"
 # Directories under program/ that hold no documents.
 NON_DOCUMENT_DIRS = {"model"}
 
+
+def in_hidden_folder(path: Path) -> bool:
+    """Whether ``path`` sits inside a folder whose name starts with a dot.
+
+    Editors and tools leave those under program/ (``.obsidian/``, ``.claude/``,
+    ``.vscode/``): they hold no documents, and no check reads them.
+    """
+    try:
+        parts = path.relative_to(PROGRAM).parts[:-1]
+    except ValueError:
+        parts = path.parts[:-1]
+    return any(part.startswith(".") for part in parts)
+
 _DEFAULT_CONFIG = {"name": "Security Program", "repo": ""}
 
 _warnings = 0
@@ -188,18 +201,21 @@ def write_text_atomic(path: Path, text: str) -> None:
         temporary.unlink(missing_ok=True)
 
 
-def extract_frontmatter(path: Path, *, raise_on_error: bool = False) -> dict | None:
-    """Extract YAML frontmatter from a markdown file.
+# Documents whose frontmatter could not be read, already reported in this
+# process: every validator reads every document, and a file that does not
+# parse is one error, not one per validator. Keyed by path and content, so a
+# file fixed in between is read again.
+_reported_unreadable: set[tuple[str, str]] = set()
 
-    Args:
-        path: Absolute path to the markdown file.
-        raise_on_error: If True, let ``yaml.YAMLError`` propagate instead of
-            logging a warning and returning None.
 
-    Returns:
-        Parsed frontmatter as a dict, or None if the file has no valid
-        frontmatter block.
+def read_frontmatter(path: Path) -> tuple[dict | None, str | None]:
+    """A document's frontmatter, or why it cannot be read. Prints nothing.
+
+    Returns ``(frontmatter, None)``, or ``(None, problem)`` where ``problem``
+    starts with the file and, for a YAML error, the line in the file:
+    ``program/standards/std-x.md:12: frontmatter does not parse — ...``.
     """
+    rel = _display_path(path)
     try:
         # utf-8-sig: a BOM is what Notepad and several Windows editors write,
         # and it sits in front of the opening `---`. Without this the document
@@ -207,22 +223,79 @@ def extract_frontmatter(path: Path, *, raise_on_error: bool = False) -> dict | N
         # says why.
         text = path.read_text(encoding="utf-8-sig")
     except UnicodeDecodeError:
-        _warn(f"File is not valid UTF-8 (skipped): {path}")
-        return None
+        return None, f"{rel}: file is not valid UTF-8"
     if not text.startswith("---"):
-        _warn(f"File does not open with a '---' frontmatter block (skipped): {path}")
-        return None
+        return None, (f"{rel}: no YAML frontmatter — every document in a type folder "
+                      "opens with a '---' block")
     end = frontmatter_end(text)
     if end is None:
-        _warn(f"File has opening '---' but no closing '---' (skipped): {path}")
-        return None
+        return None, f"{rel}: frontmatter opens with '---' but never closes"
     try:
-        return yaml.load(text[3:end], Loader=StringLoader)
+        return yaml.load(text[3:end], Loader=StringLoader), None
     except yaml.YAMLError as exc:
-        if raise_on_error:
-            raise
-        _warn(f"YAML parse error in {path}: {exc}")
-        return None
+        mark = getattr(exc, "problem_mark", None)
+        problem = getattr(exc, "problem", None) or str(exc).splitlines()[0]
+        # The block is parsed from just after the opening `---`, whose line is
+        # the block's line 0, so a mark's 0-based line is the file's 1-based one.
+        where = f"{rel}:{mark.line + 1}" if mark is not None else rel
+        return None, f"{where}: frontmatter does not parse — {problem}"
+
+
+def _display_path(path: Path) -> str:
+    try:
+        return path.relative_to(REPO).as_posix()
+    except ValueError:
+        return str(path)
+
+
+def mark_unreadable_reported(path: Path) -> None:
+    """Record that ``path``'s problem has been reported, so no one repeats it."""
+    try:
+        _reported_unreadable.add((str(path), path.read_text(encoding="utf-8-sig", errors="replace")))
+    except OSError:
+        pass
+
+
+def extract_frontmatter(path: Path, *, raise_on_error: bool = False) -> dict | None:
+    """Extract YAML frontmatter from a markdown file.
+
+    A file that cannot be read is reported once per process, as an error with
+    its file and line, and counted as a warning so the validator that met it
+    first fails; the validators after it skip the file in silence.
+
+    Args:
+        path: Absolute path to the markdown file.
+        raise_on_error: If True, let ``yaml.YAMLError`` propagate instead of
+            reporting it and returning None.
+
+    Returns:
+        Parsed frontmatter as a dict, or None if the file has no valid
+        frontmatter block.
+    """
+    fm, problem = read_frontmatter(path)
+    if problem is None:
+        return fm
+    if raise_on_error:
+        text = path.read_text(encoding="utf-8-sig", errors="replace")
+        end = frontmatter_end(text)
+        if text.startswith("---") and end is not None:
+            yaml.load(text[3:end], Loader=StringLoader)  # raises the YAMLError
+    try:
+        key = (str(path), path.read_text(encoding="utf-8-sig", errors="replace"))
+    except OSError:
+        key = (str(path), "")
+    if key not in _reported_unreadable:
+        _reported_unreadable.add(key)
+        _error(problem)
+    return None
+
+
+def _error(msg: str) -> None:
+    """Print an error about one file to stderr; it counts as a warning, so the
+    validator that met it fails."""
+    global _warnings
+    _warnings += 1
+    print(f"  ERROR: {msg}", file=sys.stderr)
 
 
 _CLOSING_FENCE = re.compile(r"^---[ \t]*$", re.M)
@@ -295,7 +368,8 @@ def document_files() -> list[Path]:
     for doc_type in TYPES:
         folder = PROGRAM / doc_type.folder
         if folder.is_dir():
-            files.extend(p for p in sorted(folder.rglob("*.md")) if p.name != "README.md")
+            files.extend(p for p in sorted(folder.rglob("*.md"))
+                         if p.name != "README.md" and not in_hidden_folder(p))
     return files
 
 
@@ -663,9 +737,9 @@ def load_framework_sections(frameworks_dir: Path | None = None,
                             shipped_dir: Path | None = None) -> dict[str, dict[str, list[str]]]:
     """The sections beneath each clause: ``{framework_id: {clause_ref: [section refs]}}``.
 
-    Kept out of ``load_framework_vocab`` on purpose: the clause list is the
-    denominator, and a section is never counted on its own. A requirement may
-    map to a section, and its clause is mapped when it does.
+    Kept out of ``load_framework_vocab``: a requirement may map to a section,
+    and its clause is mapped when it does; the figure then counts the clause by
+    its sections (``generate_coverage.counted``).
     """
     return {fw_id: (parsed["sections"] if parsed else {})
             for fw_id, path in framework_files(frameworks_dir, shipped_dir).items()
@@ -807,9 +881,10 @@ def objective_index(documents: list[dict]) -> dict[str, dict]:
 def implementations(documents: list[dict]) -> dict[str, list[dict]]:
     """Who implements each objective: ``{pol-id#ref: [{standard, heading, requirements}]}``.
 
-    ``heading`` is the ref of the heading that carries ``implements``, or None
-    when the whole standard does; ``requirements`` are the keys of what it
-    brings: the requirements numbered under that heading, or all of them.
+    ``heading`` is the ref of the entry with a title that carries
+    ``implements`` (a heading, or a requirement with a title), or None when the
+    whole standard does; ``requirements`` are the keys of what it brings: that
+    entry and the requirements numbered under it, or all of them.
     Every objective is present, with an empty list when nobody implements it.
     """
     out: dict[str, list[dict]] = {key: [] for key in objective_index(documents)}
@@ -821,10 +896,11 @@ def implementations(documents: list[dict]) -> dict[str, list[dict]]:
         sources = [(None, implements_of(doc.get("implements")))]
         sources += [(str(e["ref"]), implements_of(e.get("implements")))
                     for e in doc.get("requirements") or []
-                    if is_heading(e) and "ref" in e and e.get("implements")]
+                    if has_title(e) and "ref" in e and e.get("implements")]
         for heading, targets in sources:
             under = [r for r in reqs
-                     if heading is None or str(r["ref"]).startswith(heading + ".")]
+                     if heading is None or str(r["ref"]) == heading
+                     or str(r["ref"]).startswith(heading + ".")]
             for target in targets:
                 if target in out:
                     out[target].append({
@@ -957,7 +1033,7 @@ def unrecognised_program_files() -> list[str]:
         return []
     found = []
     for path in sorted(PROGRAM.rglob("*")):
-        if not path.is_file() or path.name.startswith("."):
+        if not path.is_file() or path.name.startswith(".") or in_hidden_folder(path):
             continue
         # as_posix, not str: on Windows str() yields backslashes, and both the
         # fnmatch patterns and the folder split below are written with "/".

@@ -97,6 +97,43 @@ class ReviewsInformTests(ProgramTestCase):
         self.assertIn("FAILED — errors in: refs", output)
 
 
+class UnreadableFrontmatterTests(ProgramTestCase):
+    """A frontmatter that does not parse is one error, named once, with its line."""
+
+    def setUp(self):
+        super().setUp()
+        path = self.edit("standards/std-access-control.md", "status: active",
+                         "status: active\nsummary: Access: who gets it")
+        self.line = path.read_text(encoding="utf-8").splitlines().index(
+            "summary: Access: who gets it") + 1
+
+    def _check(self, *targets):
+        with contextlib.redirect_stdout(io.StringIO()) as out, \
+                contextlib.redirect_stderr(io.StringIO()) as err:
+            status = cli.cmd_check(argparse.Namespace(target=list(targets), strict=False))
+        return status, out.getvalue() + err.getvalue()
+
+    def test_every_check_together_names_it_once_as_an_error(self):
+        status, output = self._check()
+        self.assertEqual(status, 1)
+        where = f"program/standards/std-access-control.md:{self.line}: frontmatter does not parse"
+        self.assertEqual(output.count("std-access-control.md"), 1, output)
+        self.assertIn(where, output)
+        self.assertNotIn("WARNING", output)
+        self.assertIn("FAILED — errors in: frontmatter", output)
+
+    def test_a_check_run_alone_still_says_so_and_fails(self):
+        status, output = self._check("refs")
+        self.assertEqual(status, 1)
+        self.assertEqual(output.count("frontmatter does not parse"), 1, output)
+        self.assertIn("ERROR: program/standards/std-access-control.md:", output)
+
+    def test_the_reviews_report_says_it_is_incomplete_without_crashing(self):
+        status, output = self._check("reviews")
+        self.assertIn("could not be read and were skipped", output)
+        self.assertEqual(output.count("frontmatter does not parse"), 1, output)
+
+
 class ErrorMessageTests(ProgramTestCase):
     """What `check` says when a document is wrong, which is the whole product.
 
@@ -115,6 +152,16 @@ class ErrorMessageTests(ProgramTestCase):
         # The consequence of the branch failing, not a second problem.
         self.assertFalse(any("Unevaluated properties" in e for e in errors), errors)
         self.assertFalse(any("not allowed" in e for e in errors), errors)
+
+    def test_a_draft_that_was_never_reviewed_needs_no_review_date(self):
+        self.edit("standards/std-access-control.md", "last_reviewed: 2026-01-01\n", "")
+        self.edit("standards/std-access-control.md", "status: active", "status: draft")
+        errors = [e for e in self._errors() if "std-access-control" in e]
+        self.assertEqual(errors, [])
+        # Still due somewhere: next_review stays required.
+        self.edit("standards/std-access-control.md", "next_review: 2030-01-01\n", "")
+        errors = [e for e in self._errors() if "std-access-control" in e]
+        self.assertTrue(any("'next_review' is a required property" in e for e in errors), errors)
 
     def test_an_unknown_field_names_the_type_and_only_the_unknown_fields(self):
         self.edit("standards/std-access-control.md", "status: active",

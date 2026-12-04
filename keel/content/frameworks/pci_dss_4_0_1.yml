@@ -13,11 +13,11 @@
 # sub-requirements were clarified — which is why the edition needs its own id.
 #
 # Beneath each requirement are its sections (10.1 to 10.7), the level assessors
-# ask for evidence by. The denominator is still the twelve: a section counts
-# towards its requirement and never on its own (adr-framework-sections), so no
-# figure computed before the sections were added moves. A section's name is a
-# short label in our own words, not the published title: the numbering is the
-# identifier, and the wording lives behind `resources`.
+# ask for evidence by, and the level coverage counts: the figure is out of 63,
+# and a mapping to a whole requirement counts towards none of its sections
+# (adr-framework-sections). A section's name is a short label in our own words,
+# not the published title: the numbering is the identifier, and the wording
+# lives behind `resources`.
 #
 # Appendix A1 applies only to multi-tenant service providers, so it is its own
 # id, `pci_dss_4_0_1_a1`, declared in config.yml by a program it applies to.
@@ -29,8 +29,8 @@ description: >
   contractual rather than legal — the card brands and acquirers require it.
 granularity: >
   The twelve top-level requirements of v4.0.1, each with its sections (10.1 to 10.7) beneath it.
-  Coverage counts the twelve; a requirement is mapped when it, or any of its sections, is.
-  Map to a section (10.4) to say which part a requirement answers. Section names are short
+  Coverage counts the 63 sections; a requirement is listed under its requirement when it maps to it
+  or to any of its sections, and counts only for the sections it maps to (10.4). Section names are short
   labels in our own words, not the published titles. Appendix A1 is its own id,
   pci_dss_4_0_1_a1. Map deeper (8.3.1) by overriding this file.
 

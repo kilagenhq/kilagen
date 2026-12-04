@@ -1,5 +1,5 @@
 import { mkClickable, mk, mkEmpty, mkIcon, th } from '../dom.js';
-import { state, docById, coverageOf, scopeById, compareRefs } from '../state.js';
+import { state, docById, coverageOf, partsStats, scopeById, compareRefs } from '../state.js';
 import { go, setActiveView, setBread, setParams, splitHash, getHash, mainEl, rightEl, showRightPanel, hideRightPanel } from '../nav.js';
 import { frameworkWheel, frameworkBars, wheelCaption, barsCaption } from '../wheel.js';
 import { chip, docChip } from '../doclink.js';
@@ -25,6 +25,7 @@ function frameworkSummary(fw) {
   return {
     total: cov.total,
     mapped: cov.mapped,
+    unit: cov.unit,
     gaps: refs.filter(function(r) { return (clauses[r].gaps || []).length; }).length,
     exceptions: refs.filter(function(r) { return (clauses[r].exceptions || []).length; }).length,
   };
@@ -80,7 +81,7 @@ function renderDashboard(frameworks) {
 
     const ratio = mk('div', 'fw-card-ratio');
     ratio.appendChild(mk('span', 'fw-card-ratio-value', s.mapped + ' / ' + s.total));
-    ratio.appendChild(mk('span', 'fw-card-ratio-label', 'clauses mapped'));
+    ratio.appendChild(mk('span', 'fw-card-ratio-label', s.unit + ' mapped'));
     card.appendChild(ratio);
     card.appendChild(bar(s.mapped, s.total));
 
@@ -423,7 +424,7 @@ function renderDetail(fw) {
   if (m.description) rightEl.appendChild(mk('p', 'fw-intro', m.description));
   rightEl.appendChild(mk('h2', '', 'Coverage'));
   rightEl.appendChild(mk('p', 'section-note',
-    s.mapped + ' of ' + s.total + ' clauses have a requirement mapped to them.'
+    s.mapped + ' of ' + s.total + ' ' + s.unit + ' have a requirement mapped to them.'
     + (m.granularity ? ' ' + m.granularity : '')));
   rightEl.appendChild(mk('p', 'section-note',
     'Coverage records whether a clause is addressed by a written requirement — '
@@ -464,12 +465,13 @@ function renderDetail(fw) {
   }
 
   if (filtered) {
-    const reached = Object.keys(clauses).filter(inScope).length;
+    const all = partsStats(Object.keys(clauses).map(function(r) { return clauses[r]; }));
+    const reached = all.parts.filter(function(p) { return p.requirements.some(passes); }).length;
     const by = selected.length && !scopes.length
       ? 'the selected standard' + (selected.length === 1 ? '' : 's')
       : 'the selected requirements';
     mainEl.appendChild(mk('p', 'section-note',
-      reached + ' of ' + s.total + ' clauses are reached by ' + by + '. The rest of the '
+      reached + ' of ' + s.total + ' ' + s.unit + ' are reached by ' + by + '. The rest of the '
       + 'framework is still in scope — it is answered somewhere else, or nowhere.'));
   }
 
@@ -488,12 +490,7 @@ function renderDetail(fw) {
 
   if (groups.length) {
     const statsOf = function(group) {
-      const refs = (group.clauses || []).map(function(c) { return c.ref; });
-      const present = refs.filter(function(r) { return clauses[r]; });
-      return {
-        total: present.length,
-        mapped: present.filter(function(r) { return clauses[r].coverage === 'mapped'; }).length,
-      };
+      return partsStats((group.clauses || []).map(function(c) { return clauses[c.ref]; }));
     };
     /* The wheel only where the framework publishes a radial figure — a group
        marked center: true. Everywhere else, bars: a list is a list. */

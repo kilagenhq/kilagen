@@ -53,6 +53,7 @@ from .keel_lib import (
     periods_in_id,
     requirement_index,
     requirement_order,
+    requirements_of,
     reset_warnings,
     scan_documents,
     type_of_id,
@@ -362,6 +363,59 @@ def note_deep_refs(documents: list[dict]) -> list[str]:
     return notes
 
 
+def note_whole_clause_mappings(documents: list[dict],
+                                sections: dict[str, dict[str, list[str]]] | None = None) -> list[str]:
+    """Mappings to a clause that has sections: a note, never a failure.
+
+    A framework with sections is counted by them, so a requirement mapped to
+    "10" as a whole reaches none of 10.1 to 10.7 and adds nothing to the
+    figure. It still validates, and Compliance still lists it under 10.
+    """
+    sections = keel_lib.load_framework_sections() if sections is None else sections
+    notes: list[str] = []
+    for doc in documents:
+        if doc.get("type") != "standard":
+            continue
+        for req in requirements_of(doc):
+            for fw_id, clauses in (req.get("frameworks") or {}).items():
+                below = sections.get(fw_id) or {}
+                for clause in clauses if isinstance(clauses, list) else []:
+                    parts = below.get(str(clause))
+                    if parts:
+                        notes.append(
+                            f"  {doc['path']}: {req.get('ref')} maps to {fw_id} {clause}, which is "
+                            f"counted by its sections ({parts[0]} to {parts[-1]}) — map the ones "
+                            "it answers, or it counts towards none")
+    return notes
+
+
+def note_unapproved_versions(documents: list[dict]) -> list[str]:
+    """An active document whose text in force was never approved: a note, never a failure.
+
+    ``approved_by`` is optional on a history entry, because not every revision
+    needs one, so an unapproved version is valid. But when the newest entry
+    that changed the text has no approver, the document reads "active" beside
+    a version nobody signed. The entry written on the day of a migration (its
+    date is a ``migrated_from`` date) records the move, not an approval of the
+    text, so it is passed over.
+    """
+    notes: list[str] = []
+    for doc in documents:
+        if doc.get("status") != "active" or not isinstance(doc.get("history"), list):
+            continue
+        migrated = {str(o.get("date")) for o in doc.get("migrated_from") or []
+                    if isinstance(o, dict) and o.get("date")}
+        entries = [e for e in doc["history"] if isinstance(e, dict)
+                   and str(e.get("date")) not in migrated]
+        if not entries or entries[0].get("approved_by"):
+            continue
+        approved = next((e for e in entries if e.get("approved_by")), None)
+        last = f"version '{approved.get('version')}'" if approved else "none"
+        notes.append(f"  {doc['path']}: version '{entries[0].get('version')}' is in force "
+                     f"but was never approved (last approved: {last})")
+    return notes
+
+
 def check_requirements(documents: list[dict]) -> list[str]:
     """A gap or exception must point at a requirement that exists.
 
@@ -479,7 +533,7 @@ def check_no_binaries() -> list[str]:
     if not program.is_dir():
         return errors
     for path in sorted(program.rglob("*")):
-        if not path.is_file():
+        if not path.is_file() or keel_lib.in_hidden_folder(path):
             continue
         rel = path.relative_to(keel_lib.REPO)
         if path.suffix.lower() not in _TEXT_SUFFIXES:
@@ -575,6 +629,20 @@ def main() -> int:
         print(f"\nNotes — {len(notes)} requirement(s) numbered deeper than "
               f"{_MAX_REF_DEPTH} levels. These do not fail:")
         for line in notes:
+            print(line)
+
+    whole = note_whole_clause_mappings(documents)
+    if whole:
+        print(f"\nNotes — {len(whole)} mapping(s) to a whole clause that is counted by its "
+              "sections. These do not fail:")
+        for line in whole:
+            print(line)
+
+    unapproved = note_unapproved_versions(documents)
+    if unapproved:
+        print(f"\nNotes — {len(unapproved)} active document(s) whose text in force was never "
+              "approved. These do not fail:")
+        for line in unapproved:
             print(line)
 
     if total or warnings:

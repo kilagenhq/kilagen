@@ -121,7 +121,8 @@ def _message(error, fm: dict | None = None) -> str:
     not allow 'B'": the value, not the field, and not why. The only such rule
     today is what an entry of a standard's requirements may not carry, so the
     entry itself says which rule it broke: a heading (a title and no text)
-    carries no mapping or proof, and a requirement carries no ``implements``.
+    carries no mapping or proof, and a requirement without a title carries no
+    ``implements``.
     """
     if error.schema is False:
         path = list(error.path)
@@ -136,8 +137,9 @@ def _message(error, fm: dict | None = None) -> str:
                         "carries no frameworks, evidence or how_demonstrated; give it a text to "
                         "make it a requirement with a title")
             if isinstance(entry, dict) and "implements" in entry:
-                return ("'implements' is not allowed on a requirement — a standard implements a "
-                        "policy objective as a whole, or through one of its headings")
+                return ("'implements' is not allowed on a requirement without a title — a "
+                        "standard implements a policy objective as a whole, or through an entry "
+                        "with a title (a heading, or a requirement with a title)")
         return "this field is not allowed here"
     if (error.validator == "required" and "'text'" in error.message
             and "requirements" in [str(p) for p in error.path]):
@@ -179,16 +181,12 @@ def validate_documents(fm_schema: dict) -> list[str]:
     errors: list[str] = []
     for path in keel_lib.document_files():
         rel = path.relative_to(keel_lib.REPO)
-        fm = extract_frontmatter(path)
-        if fm is None:
-            # None covers four different faults. Ask again, letting the error
-            # out, so the message names the one that actually happened.
-            try:
-                extract_frontmatter(path, raise_on_error=True)
-                reason = "no YAML frontmatter — every document in a type folder needs one"
-            except Exception as exc:
-                reason = f"frontmatter did not parse — {exc}"
-            errors.append(f"  {rel}: {reason}")
+        fm, problem = keel_lib.read_frontmatter(path)
+        if problem is not None:
+            # Reported here, once, as this file's error; every other validator
+            # skips the file without saying it again.
+            keel_lib.mark_unreadable_reported(path)
+            errors.append(f"  {problem}")
             continue
         if "type" not in fm:
             errors.append(f"  {rel}: frontmatter has no 'type' field")
@@ -254,6 +252,8 @@ def validate_layout() -> list[str]:
         return errors
 
     for entry in sorted(program.iterdir()):
+        if entry.name.startswith("."):
+            continue  # an editor's folder (.obsidian/, .claude/): no documents in it
         if entry.is_dir() and entry.name not in BY_FOLDER and entry.name not in keel_lib.NON_DOCUMENT_DIRS:
             errors.append(
                 f"  program/{entry.name}/: not a document type. A folder names a type and "

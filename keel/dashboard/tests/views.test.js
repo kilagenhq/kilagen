@@ -511,7 +511,10 @@ describe('Compliance', () => {
     const { renderCompliance } = await import('../modules/views/compliance.js');
     renderCompliance(null);
     expect(main()).toContain('PCI DSS v4.0');
-    expect(main()).toContain('1 / 2');
+    // Counted by parts: 7 has no sections and counts once; 8 counts as 8.2
+    // (reached) and 8.3 (not). A mapping to the whole of 8 would reach neither.
+    expect(main()).toContain('1 / 3');
+    expect(main()).toContain('clauses and sections mapped');
     expect(main()).toContain('mandatory');
     expect(main()).toContain('with an open gap');
     expect(errors).toEqual([]);
@@ -925,6 +928,10 @@ describe('Document', () => {
     expect(approver.textContent).toBe('Owner');
     expect(approver.title).toBe('role-owner');
     expect(approver.getAttribute('role')).toBe('link');
+    // A version nobody approved says so, instead of leaving a blank cell;
+    // the origin row has no approver to miss.
+    expect(rows[1].querySelector('.doc-history-approvers').textContent).toBe('Not approved');
+    expect(rows[2].querySelector('.doc-history-approvers').textContent).toBe('');
     const origin = rows[2].querySelector('a');
     expect(origin.textContent).toBe('Original document');
     expect(origin.getAttribute('href')).toBe('https://docs.example.com/original-policy');
@@ -933,6 +940,28 @@ describe('Document', () => {
     expect(rows[2].querySelector('.doc-history-date').textContent).toBe('');
     expect(rows[2].querySelector('.doc-history-change').textContent).toBe('Original document, migrated on 2026-12-02');
     expect(errors).toEqual([]);
+  });
+
+  it('names each original by its label, in History and in the panel', async () => {
+    const { navigateDoc } = await import('../modules/views/doc.js');
+    const fm = state.fmCache['policies/pol-info-sec.md'];
+    const origins = fm.migrated_from;
+    fm.migrated_from = [
+      { url: 'https://docs.example.com/in-force', date: '2026-12-02', label: 'Version 2.0, in force' },
+      { url: 'https://docs.example.com/approved', date: '2026-12-02' },
+    ];
+    try {
+      state.bodyCache['policies/pol-info-sec.md'] = '## Purpose\n\nWhy it exists.';
+      navigateDoc('policies/pol-info-sec.md');
+      const changes = [...document.querySelectorAll('#main .doc-history tbody tr')].slice(-2)
+        .map((r) => r.querySelector('.doc-history-change').textContent);
+      expect(changes).toEqual(['Version 2.0, in force, migrated on 2026-12-02', 'Original document, migrated on 2026-12-02']);
+      const panel = [...document.querySelectorAll('#right .migrated-from .source-link')].map((a) => a.textContent);
+      expect(panel).toEqual(['Version 2.0, in force \u2197', 'Original document \u2197']);
+      expect(errors).toEqual([]);
+    } finally {
+      fm.migrated_from = origins;
+    }
   });
 
   it('leaves the text before the first heading in view, not inside the closed History', async () => {
@@ -1016,6 +1045,32 @@ describe('Document', () => {
     expect(right()).toContain('through 1 Accounts');
     tag.click();
     expect(location.hash).toContain('doc/policies/pol-info-sec.md');
+  });
+
+  it('shows what a requirement with a title implements, and names it on the policy', async () => {
+    const { state } = await import('../modules/state.js');
+    state.bodyCache['standards/std-access-control.md'] = 'Text.';
+    const fm = state.fmCache['standards/std-access-control.md'];
+    const entry = fm.requirements.find((r) => r.ref === '1.2');
+    const objective = state.objectives['pol-info-sec#2'];
+    entry.title = 'Unique accounts'; entry.implements = 'pol-info-sec#2';
+    objective.implemented_by = [{ standard: 'std-access-control', heading: '1.2', requirements: ['std-access-control#1.2'] }];
+    try {
+      await openStandard();
+      const titled = document.querySelector('#main .doc-body h3.doc-req-titled');
+      expect(titled.querySelector('.req-implements .objective-link').textContent).toBe('Information Security, objective 2');
+      expect(right()).toContain('through 1.2 Unique accounts');
+      const { navigateDoc } = await import('../modules/views/doc.js');
+      state.bodyCache['policies/pol-info-sec.md'] = '## Purpose\n\nWhy it exists.';
+      navigateDoc('policies/pol-info-sec.md');
+      const name = document.querySelectorAll('#main .doc-obj')[1].querySelector('.doc-obj-std-name');
+      expect(name.textContent).toBe('Access Control \u2014 1.2 Unique accounts');
+      name.click();
+      expect(decodeURIComponent(location.hash)).toBe('#doc/standards/std-access-control.md?tab=requirements&req=1.2');
+      expect(errors).toEqual([]);
+    } finally {
+      delete entry.title; delete entry.implements; objective.implemented_by = [];
+    }
   });
 
   it('marks a reference to an objective that does not exist', async () => {
@@ -1674,7 +1729,7 @@ describe('Slicing by standard', () => {
     renderCompliance('pci_dss');
     // Clause 8 is reached through std-access-control#1.2; clause 7 is not reached at all.
     expect(main()).toContain('std-access-control');
-    expect(main()).toContain('clauses are reached by the selected standard');
+    expect(main()).toContain('1 of 3 clauses and sections are reached by the selected standard');
     const rows = [...document.querySelectorAll('#main .compliance-table tr')];
     expect(rows).toHaveLength(2); // the header and clause 8
     expect(errors).toEqual([]);
@@ -1704,7 +1759,7 @@ describe('Slicing by standard', () => {
       expect(rows).toHaveLength(1);
       expect(rows[0]).toContain('1.3');
       expect(main()).toContain('Cardholder data environment');
-      expect(main()).toContain('clauses are reached by the selected requirements');
+      expect(main()).toContain('clauses and sections are reached by the selected requirements');
       // Without a scope, 1.2 applies everywhere, so in the CDE too.
       REGISTRY.requirements['std-access-control#1.2'] = general;
       REGISTRY.requirements['std-access-control#1.4'] = { standard: 'std-access-control', ref: '1.4', scope: 'corp', text: 'Office badges.', gaps: [], exceptions: [] };

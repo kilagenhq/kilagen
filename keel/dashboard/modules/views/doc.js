@@ -3,7 +3,7 @@ import { state, isLiveException, supersededBy, statusOf } from '../state.js';
 import { go, setActiveView, setBread, mainEl, rightEl, showRightPanel } from '../nav.js';
 import { safeUrl } from '../security.js';
 import { renderConnections } from '../connections.js';
-import { idLink, objectiveLink, implementsOf } from '../doclink.js';
+import { idLink, objectiveLink, implementsOf, originLabel } from '../doclink.js';
 import { renderStandardTabs } from './standard.js';
 import { renderDocBody } from '../docbody.js';
 import { renderReqText } from '../parsers.js';
@@ -39,13 +39,13 @@ function relatedSection(container, title, ids) {
 }
 
 /* What policy objectives a standard implements: as a whole, and through its
-   headings. The typed link between a policy and its standards, which
+   entries with a title (a heading, or a requirement with a title). The typed link between a policy and its standards, which
    `related` never was. */
 function implementsSection(container, fm) {
   if (fm.type !== 'standard') return;
   const rows = implementsOf(fm.implements).map(function(key) { return { key: key, heading: null }; });
   (fm.requirements || []).forEach(function(entry) {
-    if (!entry || !entry.title || entry.text) return;
+    if (!entry || !entry.title) return;
     implementsOf(entry.implements).forEach(function(key) { rows.push({ key: key, heading: entry }); });
   });
   if (!rows.length) return;
@@ -352,7 +352,7 @@ export function migratedFromRows(container, origins) {
     const value = mk('span', 'meta-val');
     const href = safeUrl(origin.url);
     if (href) {
-      const link = mk('a', 'source-link', 'Original document ↗');
+      const link = mk('a', 'source-link', originLabel(origin) + ' ↗');
       link.href = href; link.target = '_blank'; link.rel = 'noopener noreferrer';
       link.title = String(origin.url);
       value.appendChild(link);

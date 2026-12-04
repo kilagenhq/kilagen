@@ -76,3 +76,10 @@ export function docChip(id, color) {
   else if (!fm) { el.classList.add('id-link-missing'); el.title = 'No document with this id'; }
   return el;
 }
+
+/* What a `migrated_from` entry is called: its own `label` when it has one
+   ("Version 2.0, in force"), so two originals can be told apart. */
+export function originLabel(origin) {
+  const label = origin && typeof origin.label === 'string' ? origin.label.trim() : '';
+  return label || 'Original document';
+}
