@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kilagen"
-version = "0.2.0.dev0"
+version = "0.2.0"
 description = "Git-native, AI-first toolkit to build and run a security program as Markdown and YAML in a Git repository"
 readme = "README.md"
 # Strictly this distribution is "Apache-2.0 AND MIT-0": the directories that

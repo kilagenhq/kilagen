@@ -6,6 +6,8 @@ This project follows [semantic versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-04
+
 ### Added
 
 - `program/model/evidence.yml`, the evidence catalog: each piece of evidence is declared once, with an id, a name and, when known, its freshness, owner, what it is expected to contain, its collector and the link to where it is kept. `kilagen build` writes it into `registry.json` under `model.evidence`.
