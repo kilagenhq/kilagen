@@ -336,6 +336,13 @@ body > header {
 #right .meta-row { margin: 5px 0; display: flex; gap: 8px; align-items: baseline; }
 #right .meta-key { font-weight: 600; color: var(--fg2); min-width: 85px; font-size: 11px; }
 #right .meta-val { color: var(--fg); word-break: break-word; font-size: 11px; }
+/* Where a migrated document came from: one heading, a list of originals, and
+   the day under them when they share one. */
+#right .migrated-from-list { list-style: none; margin: 0; padding: 0; }
+#right .migrated-from-list li { margin: 0 0 2px; }
+#right .migrated-from-link { color: var(--accent); text-decoration: none; }
+#right .migrated-from-link:hover { text-decoration: underline; }
+#right .migrated-from-date { color: var(--fg2); font-family: var(--mono); }
 /* ============================================================
    ANIMATIONS
    ============================================================ */
@@ -1229,6 +1236,8 @@ and that is correct:
 .doc-body .doc-history td.doc-history-version,
 .doc-body .doc-history td.doc-history-date { white-space: nowrap; font-family: var(--mono); font-size: var(--text-sm); }
 .doc-body .doc-history td.doc-history-approvers { white-space: nowrap; }
+/* The originals of a migration, inside the Change cell of its row. */
+.doc-body .doc-history .doc-history-origins { color: var(--fg2); }
 
 /* A node you can take hold of. */
 .conn-node { cursor: grab; touch-action: none; }

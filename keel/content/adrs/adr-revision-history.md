@@ -25,7 +25,7 @@ A migrated document also had nowhere to say where it came from. `source_of_truth
 
 Two optional fields on every document type.
 
-`migrated_from` is a list of `{url, date}`: the originals and the day each was brought over. A list, because a merged document has several origins and two documents split from one original each name it. It shows under Source in the dashboard's panel and as the last rows of the History table, with no banner. Those rows carry no date in the Date column: the day of the migration comes after the versions it predates, so it is written beside the link ("migrated on 2026-12-03") and the dated rows stay newest first.
+`migrated_from` is a list of `{url, date}`: the originals and the day each was brought over. A list, because a merged document has several origins and two documents split from one original each name it. It shows under Source in the dashboard's panel, one `Migrated from` with the originals listed under it, and in the History table, with no banner. In History the originals are not rows of their own: they follow the change of the entry dated on the day of the migration ("Migrated from: Version 2.0, Version 1"), so the date is the row's and is not repeated. A migration that no entry records gets one row for its day, in date order, with no version and no approver to miss.
 
 `history` is the revision table, newest entry first, each entry a `version`, a `date`, a `change` and, when there was one, `approved_by` (roles). It is checked in two places:
 

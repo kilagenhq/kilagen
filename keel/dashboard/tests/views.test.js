@@ -909,7 +909,7 @@ describe('Document', () => {
     expect(errors).toEqual([]);
   });
 
-  it('draws the revision table first, closed, with the origin as its last row', async () => {
+  it('draws the revision table first, closed, with the origin in the row of the migration', async () => {
     const { navigateDoc } = await import('../modules/views/doc.js');
     state.bodyCache['policies/pol-info-sec.md'] = '# Information Security\n\n## Purpose\n\nWhy it exists.\n\n## Scope\n\nWho it covers.';
     navigateDoc('policies/pol-info-sec.md');
@@ -922,23 +922,23 @@ describe('Document', () => {
     // What the policy intends is in view on arrival, as a standard's requirements are.
     expect(heads.map((h) => h.getAttribute('aria-expanded'))).toEqual(['false', 'true', 'false', 'true']);
     const rows = [...document.querySelectorAll('#main .doc-history tbody tr')];
-    expect(rows.map((r) => r.querySelector('.doc-history-version').textContent)).toEqual(['1.1', '1', '']);
+    // No row of its own for the origin: it is named in the entry of the migration.
+    expect(rows.map((r) => r.querySelector('.doc-history-version').textContent)).toEqual(['1.1', '1']);
     // Approvers by name, the id on hover, and still a link to the role.
     const approver = rows[0].querySelector('.doc-history-approvers .id-link');
     expect(approver.textContent).toBe('Owner');
     expect(approver.title).toBe('role-owner');
     expect(approver.getAttribute('role')).toBe('link');
-    // A version nobody approved says so, instead of leaving a blank cell;
-    // the origin row has no approver to miss.
+    // A version nobody approved says so, instead of leaving a blank cell.
     expect(rows[1].querySelector('.doc-history-approvers').textContent).toBe('Not approved');
-    expect(rows[2].querySelector('.doc-history-approvers').textContent).toBe('');
-    const origin = rows[2].querySelector('a');
+    // The origin follows the change of the entry dated on the day of the
+    // migration, as a plain link; the date is the row's, not repeated.
+    expect(rows[0].querySelector('.doc-history-change').textContent)
+      .toBe('Migrated to the repository. Wording unchanged. Migrated from: Original document');
+    const origin = rows[0].querySelector('.doc-history-change a');
     expect(origin.textContent).toBe('Original document');
     expect(origin.getAttribute('href')).toBe('https://docs.example.com/original-policy');
-    // The origin closes the table without a date of its own: the day of the
-    // migration would sit, out of order, under the versions it predates.
-    expect(rows[2].querySelector('.doc-history-date').textContent).toBe('');
-    expect(rows[2].querySelector('.doc-history-change').textContent).toBe('Original document, migrated on 2026-12-02');
+    expect(origin.classList.contains('source-link')).toBe(false);
     expect(errors).toEqual([]);
   });
 
@@ -953,11 +953,65 @@ describe('Document', () => {
     try {
       state.bodyCache['policies/pol-info-sec.md'] = '## Purpose\n\nWhy it exists.';
       navigateDoc('policies/pol-info-sec.md');
-      const changes = [...document.querySelectorAll('#main .doc-history tbody tr')].slice(-2)
-        .map((r) => r.querySelector('.doc-history-change').textContent);
-      expect(changes).toEqual(['Version 2.0, in force, migrated on 2026-12-02', 'Original document, migrated on 2026-12-02']);
-      const panel = [...document.querySelectorAll('#right .migrated-from .source-link')].map((a) => a.textContent);
-      expect(panel).toEqual(['Version 2.0, in force \u2197', 'Original document \u2197']);
+      const rows = [...document.querySelectorAll('#main .doc-history tbody tr')];
+      expect(rows).toHaveLength(2);
+      expect(rows[0].querySelector('.doc-history-origins').textContent)
+        .toBe('Migrated from: Version 2.0, in force, Original document');
+      // One heading in the panel, the originals as a list under it, and the
+      // day once, since both were brought over on it.
+      const panel = [...document.querySelectorAll('#right .migrated-from')];
+      expect(panel).toHaveLength(1);
+      const links = [...panel[0].querySelectorAll('li a')].map((a) => a.textContent);
+      expect(links).toEqual(['Version 2.0, in force', 'Original document']);
+      const days = [...panel[0].querySelectorAll('.migrated-from-date')].map((s) => s.textContent);
+      expect(days).toEqual(['2026-12-02']);
+      expect(errors).toEqual([]);
+    } finally {
+      fm.migrated_from = origins;
+    }
+  });
+
+  it('gives a migration no entry records a row of its own, in date order', async () => {
+    const { navigateDoc } = await import('../modules/views/doc.js');
+    const fm = state.fmCache['policies/pol-info-sec.md'];
+    const origins = fm.migrated_from;
+    fm.migrated_from = [
+      { url: 'https://docs.example.com/first', date: '2026-06-01', label: 'Form 7.1' },
+      { url: 'https://docs.example.com/second', date: '2026-06-01', label: 'Form 7.2' },
+    ];
+    try {
+      state.bodyCache['policies/pol-info-sec.md'] = '## Purpose\n\nWhy it exists.';
+      navigateDoc('policies/pol-info-sec.md');
+      const rows = [...document.querySelectorAll('#main .doc-history tbody tr')];
+      // One row for the day, between the versions it falls between.
+      expect(rows.map((r) => r.querySelector('.doc-history-date').textContent))
+        .toEqual(['2026-12-02', '2026-06-01', '2026-01-29']);
+      expect(rows[1].querySelector('.doc-history-version').textContent).toBe('');
+      expect(rows[1].querySelector('.doc-history-change').textContent).toBe('Migrated from: Form 7.1, Form 7.2');
+      // A migration is not a revision: nobody had to approve it.
+      expect(rows[1].querySelector('.doc-history-approvers').textContent).toBe('');
+      expect(rows[0].querySelector('.doc-history-origins')).toBeNull();
+      expect(errors).toEqual([]);
+    } finally {
+      fm.migrated_from = origins;
+    }
+  });
+
+  it('writes the day beside each original when they were brought over on different days', async () => {
+    const { navigateDoc } = await import('../modules/views/doc.js');
+    const fm = state.fmCache['policies/pol-info-sec.md'];
+    const origins = fm.migrated_from;
+    fm.migrated_from = [
+      { url: 'https://docs.example.com/in-force', date: '2026-12-02', label: 'Version 2.0' },
+      { url: 'https://docs.example.com/older', date: '2026-06-01', label: 'Version 1' },
+    ];
+    try {
+      state.bodyCache['policies/pol-info-sec.md'] = '## Purpose\n\nWhy it exists.';
+      navigateDoc('policies/pol-info-sec.md');
+      const panel = [...document.querySelectorAll('#right .migrated-from')];
+      expect(panel).toHaveLength(1);
+      expect([...panel[0].querySelectorAll('li')].map((li) => li.textContent))
+        .toEqual(['Version 2.0 2026-12-02', 'Version 1 2026-06-01']);
       expect(errors).toEqual([]);
     } finally {
       fm.migrated_from = origins;
