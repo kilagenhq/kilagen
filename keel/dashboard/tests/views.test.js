@@ -893,6 +893,27 @@ describe('Document', () => {
     expect(errors).toEqual([]);
   });
 
+  it('names who approved a process in its panel and in Program, as for a standard', async () => {
+    const { navigateDoc } = await import('../modules/views/doc.js');
+    const { renderBrowse } = await import('../modules/views/browse.js');
+    state.fmCache['processes/pro-access-review.md'] = {
+      path: 'processes/pro-access-review.md', id: 'pro-access-review', type: 'process',
+      title: 'Access review', status: 'active', owner: 'role-owner', approved_by: ['role-owner'],
+      last_reviewed: '2026-01-01', next_review: '2030-01-01',
+    };
+    state.idToPath['pro-access-review'] = 'processes/pro-access-review.md';
+    state.allDocs.push({ path: 'processes/pro-access-review.md', name: 'pro-access-review.md' });
+    state.bodyCache['processes/pro-access-review.md'] = '## Steps\n\nDo it.';
+    navigateDoc('processes/pro-access-review.md');
+    const row = [...document.querySelectorAll('#right .meta-row')]
+      .find((r) => r.querySelector('.meta-key') && r.querySelector('.meta-key').textContent === 'Approved by');
+    expect(row).toBeDefined();
+    expect(row.textContent).toContain('Owner');
+    renderBrowse('process');
+    expect(document.querySelector('#main table tr').textContent).toContain('Approved by');
+    expect(errors).toEqual([]);
+  });
+
   it('says where a migrated document came from, under Source and with no banner', async () => {
     const { navigateDoc } = await import('../modules/views/doc.js');
     navigateDoc('policies/pol-info-sec.md');

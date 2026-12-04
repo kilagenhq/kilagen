@@ -572,6 +572,10 @@
         "id": {
           "type": "string",
           "pattern": "^pro-[a-z0-9][a-z0-9-]*$"
+        },
+        "approved_by": {
+          "$ref": "#/$defs/role_ref_array",
+          "description": "The roles that approved this document, as on a policy or a standard. Optional."
         }
       },
       "required": [
@@ -596,6 +600,10 @@
         "id": {
           "type": "string",
           "pattern": "^rb-[a-z0-9][a-z0-9-]*$"
+        },
+        "approved_by": {
+          "$ref": "#/$defs/role_ref_array",
+          "description": "The roles that approved this document, as on a policy or a standard. Optional."
         }
       },
       "required": [
@@ -620,6 +628,10 @@
         "id": {
           "type": "string",
           "pattern": "^pb-[a-z0-9][a-z0-9-]*$"
+        },
+        "approved_by": {
+          "$ref": "#/$defs/role_ref_array",
+          "description": "The roles that approved this document, as on a policy or a standard. Optional."
         }
       },
       "required": [
@@ -644,6 +656,10 @@
         "id": {
           "type": "string",
           "pattern": "^gl-[a-z0-9][a-z0-9-]*$"
+        },
+        "approved_by": {
+          "$ref": "#/$defs/role_ref_array",
+          "description": "The roles that approved this document, as on a policy or a standard. Optional."
         }
       },
       "required": [
