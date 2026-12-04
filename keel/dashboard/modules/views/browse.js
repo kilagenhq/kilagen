@@ -53,10 +53,22 @@ const EXTRA_COLUMNS = {
     ['Requirements', function(fm) { return String((fm.requirements || []).filter(function(r) { return !isHeading(r); }).length); }],
     ['Approved by', function(fm) { return formatRoles(fm.approved_by); }],
   ],
-  process: [['Domains', domainsCell]],
-  runbook: [['Domains', domainsCell]],
-  playbook: [['Domains', domainsCell]],
-  guideline: [['Domains', domainsCell]],
+  process: [
+    ['Domains', domainsCell],
+    ['Approved by', function(fm) { return formatRoles(fm.approved_by); }],
+  ],
+  runbook: [
+    ['Domains', domainsCell],
+    ['Approved by', function(fm) { return formatRoles(fm.approved_by); }],
+  ],
+  playbook: [
+    ['Domains', domainsCell],
+    ['Approved by', function(fm) { return formatRoles(fm.approved_by); }],
+  ],
+  guideline: [
+    ['Domains', domainsCell],
+    ['Approved by', function(fm) { return formatRoles(fm.approved_by); }],
+  ],
   role: [
     ['Kind', function(fm) { return fm.role_type || ''; }],
     ['Reports to', function(fm) { return formatRoles(fm.reports_to); }],

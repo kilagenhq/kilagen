@@ -211,7 +211,10 @@ def build_site(registry: dict) -> None:
         )
 
     # Raw .md files, so the dashboard can fetch a document body on demand.
-    shutil.copytree(keel_lib.PROGRAM, site / "program")
+    # An editor's hidden folder (.claude/, .obsidian/) is not the program and
+    # may hold local settings: it is not published with it.
+    shutil.copytree(keel_lib.PROGRAM, site / "program", ignore=lambda folder, names: [
+        n for n in names if n.startswith(".") and (Path(folder) / n).is_dir()])
 
     keel_dest = site / "keel"
     keel_dest.mkdir()
@@ -249,15 +252,14 @@ def main() -> int:
     late = keel_lib.get_warnings()
     if late:
         print()
-        print(f"\nERROR: {len(late)} warning(s) loading the framework vocabularies "
+        # A count, not a list: each problem was printed when it was met.
+        print(f"\nERROR: {late} warning(s) loading the framework vocabularies "
               f"— fix them before building.", file=sys.stderr)
-        for warning in late:
-            print(f"  {warning}", file=sys.stderr)
         return 1
     coverage = build_coverage(data["config"], data["documents"], vocab, load_framework_sections())
     requirements = build_requirement_state(data["documents"])
     counts = summarize(coverage)
-    print(", ".join(f"{fw} {c['mapped']}/{c['clauses']} mapped" for fw, c in counts.items()) or "no frameworks")
+    print(", ".join(f"{fw} {c['mapped']}/{c['total']} mapped" for fw, c in counts.items()) or "no frameworks")
 
     print("Building registry.json...", end=" ", flush=True)
     registry = build_registry_json(

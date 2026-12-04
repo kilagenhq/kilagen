@@ -75,12 +75,13 @@ class HeadingTests(ProgramTestCase):
         errors = vsr.check_scopes(self.documents(), keel_lib.load_model())
         self.assertTrue(any("contradicts its heading 1" in e for e in errors), errors)
 
-    def test_a_requirement_with_a_title_does_not_implement_and_says_why(self):
+    def test_a_requirement_with_a_title_may_implement_an_objective(self):
+        # A section with text of its own answers an objective like a heading
+        # does; test_policy_objectives covers what it brings.
         self.edit("standards/std-access-control.md", "    title: Accounts\n",
                   "    title: Accounts\n    text: Accounts are managed centrally.\n"
                   "    implements: pol-info-sec#1\n")
-        errors = self.schema_errors()
-        self.assertTrue(any("'implements' is not allowed on a requirement" in e for e in errors), errors)
+        self.assertEqual(self.schema_errors(), [])
 
     def test_an_entry_with_neither_text_nor_title_is_refused_and_says_what_it_needs(self):
         self.edit("standards/std-access-control.md", "    title: Accounts\n", "")

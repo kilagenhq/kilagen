@@ -91,7 +91,7 @@ export function frameworkWheel(groups, statsOf, onSelect) {
       role: 'button',
     });
     const title = svgEl('title');
-    title.textContent = group.name + ' — ' + stats.mapped + ' of ' + stats.total + ' clauses mapped';
+    title.textContent = group.name + ' — ' + stats.mapped + ' of ' + stats.total + ' ' + (stats.unit || 'clauses') + ' mapped';
     slice.appendChild(title);
     slice.addEventListener('click', function() { onSelect(group.id); });
     onActivate(slice, function() { onSelect(group.id); });
@@ -122,7 +122,7 @@ export function frameworkWheel(groups, statsOf, onSelect) {
       role: 'button',
     });
     const title = svgEl('title');
-    title.textContent = hub.name + ' — ' + stats.mapped + ' of ' + stats.total + ' clauses mapped';
+    title.textContent = hub.name + ' — ' + stats.mapped + ' of ' + stats.total + ' ' + (stats.unit || 'clauses') + ' mapped';
     disc.appendChild(title);
     disc.addEventListener('click', function() { onSelect(hub.id); });
     onActivate(disc, function() { onSelect(hub.id); });
@@ -157,7 +157,7 @@ export function frameworkBars(groups, statsOf, onSelect) {
     const row = mk('div', 'fw-bar-row');
     row.setAttribute('tabindex', '0');
     row.setAttribute('role', 'button');
-    row.title = group.name + ' — ' + stats.mapped + ' of ' + stats.total + ' clauses mapped';
+    row.title = group.name + ' — ' + stats.mapped + ' of ' + stats.total + ' ' + (stats.unit || 'clauses') + ' mapped';
 
     row.appendChild(mk('span', 'fw-bar-name', group.name));
     const track = mk('span', 'fw-bar-track');

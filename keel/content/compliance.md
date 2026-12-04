@@ -55,7 +55,7 @@ A clause that has a title and a text of its own (a lead-in paragraph, then the
 clauses under it) is an entry with both. It is a requirement, mapped and
 proven like any other, and it is drawn as a heading with its text under it. The
 entries numbered under it are drawn inside it and take its scope, as under a
-heading. Only a heading carries `implements`.
+heading, and it may carry `implements` like a heading.
 
 ```yaml
   - ref: "3.2"
@@ -216,18 +216,24 @@ vocabulary is an error, and `kilagen check` lists the ids it does know.
 Each file records its own granularity, because the denominator is half of any
 coverage figure. **The id is the edition**: when a publisher issues a new one it
 becomes a new id, never an edit of an existing list — a coverage figure someone
-published must not move underneath them.
+published must not move underneath them. The one exception is a change in how
+an edition is counted, never in what it lists: `pci_dss_4_0_1` is counted by its
+sections from 0.2.0 on, so its figure moved once, from out of 12 to out of 63
+(see adr-framework-sections).
 
 A clause may carry its **sections**, one level beneath it: `pci_dss_4_0_1`
 ships 10.1 to 10.7 under 10, and the same for the other eleven. A requirement
 maps to a section to say which part of the clause it answers, or to the clause
-itself as before. The sections never enter the denominator: a clause is mapped
-when it, or any of its sections, is, and its row in Compliance shows which
-sections are reached. Adding sections to an edition therefore moves no figure.
+itself. A clause is mapped when it, or any of its sections, is, and its row in
+Compliance shows which sections are reached. The figure counts a clause with
+sections by its sections, so PCI DSS v4.0.1 is out of 63, and only a mapping to
+a section counts: a mapping to the whole clause still lists the requirement
+under it, counts towards none of its sections, and `kilagen check refs` notes
+it.
 
 ```yaml
     frameworks:
-      pci_dss_4_0_1: ["10.4"]     # counts towards requirement 10
+      pci_dss_4_0_1: ["10.4"]     # counts as section 10.4 of 63
 ```
 
 ### Overriding one, or adding your own

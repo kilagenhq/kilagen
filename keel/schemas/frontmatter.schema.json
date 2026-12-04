@@ -180,7 +180,7 @@
           },
           "implements": {
             "$ref": "#/$defs/implements_field",
-            "description": "On a heading only (a title and no text): the policy objectives the requirements under it implement."
+            "description": "On an entry with a title (a heading, or a requirement with a title): the policy objectives it and the entries numbered under it implement."
           }
         },
         "required": [
@@ -194,16 +194,13 @@
         },
         "then": {
           "if": {
-            "required": [
-              "text"
-            ]
-          },
-          "then": {
-            "properties": {
-              "implements": false
+            "not": {
+              "required": [
+                "text"
+              ]
             }
           },
-          "else": {
+          "then": {
             "properties": {
               "frameworks": false,
               "evidence": false,
@@ -295,6 +292,7 @@
     },
     "reviewed": {
       "type": "object",
+      "description": "A draft may never have been reviewed, so it may carry no last_reviewed; it still says when it is due.",
       "properties": {
         "last_reviewed": {
           "$ref": "#/$defs/iso_date"
@@ -304,9 +302,23 @@
         }
       },
       "required": [
-        "last_reviewed",
         "next_review"
-      ]
+      ],
+      "if": {
+        "properties": {
+          "status": {
+            "const": "draft"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "else": {
+        "required": [
+          "last_reviewed"
+        ]
+      }
     },
     "immutable": {
       "type": "object",
@@ -360,6 +372,11 @@
           "date": {
             "$ref": "#/$defs/iso_date",
             "description": "The day it was migrated."
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What this original was, when there are several to tell apart (\"Version 2.0, in force\", \"Form 7.1.5\"). Shown in place of \"Original document\"."
           }
         },
         "required": [
@@ -392,7 +409,7 @@
           },
           "approved_by": {
             "$ref": "#/$defs/role_ref_array",
-            "description": "The roles that approved this version. Optional: not every revision needs an approval."
+            "description": "The roles that approved this version. Optional: not every revision needs an approval. The dashboard writes \"Not approved\" where it is missing, and `kilagen check refs` notes an active document whose text in force has none (the entry dated on a `migrated_from` day does not count as approving the text)."
           }
         },
         "required": [
@@ -555,6 +572,10 @@
         "id": {
           "type": "string",
           "pattern": "^pro-[a-z0-9][a-z0-9-]*$"
+        },
+        "approved_by": {
+          "$ref": "#/$defs/role_ref_array",
+          "description": "The roles that approved this document, as on a policy or a standard. Optional."
         }
       },
       "required": [
@@ -579,6 +600,10 @@
         "id": {
           "type": "string",
           "pattern": "^rb-[a-z0-9][a-z0-9-]*$"
+        },
+        "approved_by": {
+          "$ref": "#/$defs/role_ref_array",
+          "description": "The roles that approved this document, as on a policy or a standard. Optional."
         }
       },
       "required": [
@@ -603,6 +628,10 @@
         "id": {
           "type": "string",
           "pattern": "^pb-[a-z0-9][a-z0-9-]*$"
+        },
+        "approved_by": {
+          "$ref": "#/$defs/role_ref_array",
+          "description": "The roles that approved this document, as on a policy or a standard. Optional."
         }
       },
       "required": [
@@ -627,6 +656,10 @@
         "id": {
           "type": "string",
           "pattern": "^gl-[a-z0-9][a-z0-9-]*$"
+        },
+        "approved_by": {
+          "$ref": "#/$defs/role_ref_array",
+          "description": "The roles that approved this document, as on a policy or a standard. Optional."
         }
       },
       "required": [

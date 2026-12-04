@@ -230,6 +230,25 @@ class RoleTests(ProgramTestCase):
         self.assertTrue(any("approved_by" in e and "role-ghost" in e for e in errors), errors)
 
 
+    def test_an_unknown_approver_of_a_process_is_reported(self):
+        self.write("processes/pro-account-review.md", """\
+---
+id: pro-account-review
+type: process
+title: Account review
+description: How accounts are reviewed.
+status: active
+owner: role-owner
+approved_by: [role-ghost]
+last_reviewed: 2026-01-01
+next_review: 2030-01-01
+---
+
+# Account review
+""")
+        errors = vsr.check_roles(self.documents())
+        self.assertTrue(any("pro-account-review" in e and "role-ghost" in e for e in errors), errors)
+
 class RequirementTests(ProgramTestCase):
     def test_the_seeded_triangle_resolves(self):
         self.assertEqual(vsr.check_requirements(self.documents()), [])

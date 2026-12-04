@@ -9,6 +9,7 @@ status: draft
 owner: role-replace-me
 last_reviewed: 2026-01-01
 next_review: 2027-01-01
+# approved_by: [role-replace-me]   # the roles that approved it, as on a policy or a standard
 domains: []                  # ids from program/model/domains.yml — a document may declare several
 capabilities: []             # ids from program/model/capabilities.yml
 systems: []                  # ids from program/model/systems.yml

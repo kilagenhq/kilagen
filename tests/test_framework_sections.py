@@ -1,8 +1,9 @@
 """Sections beneath a framework clause: 10.1 to 10.7 under 10.
 
 A requirement maps to a section to say which part of the clause it answers;
-the clause is mapped when it, or any of its sections, is. The sections are
-never counted on their own: the denominator stays the clause list.
+the clause is mapped when it, or any of its sections, is. A framework with
+sections is counted by them: PCI DSS v4.0.1 is out of 63, and a mapping to a
+whole clause counts towards none of its sections.
 """
 
 from __future__ import annotations
@@ -12,7 +13,8 @@ from pathlib import Path
 
 from kilagen.libs import keel_lib
 from kilagen.libs import validate_frontmatter as vf
-from kilagen.libs.generate_coverage import build_coverage
+from kilagen.libs import validate_semantic_refs as vsr
+from kilagen.libs.generate_coverage import build_coverage, summarize
 
 from tests.support import ProgramTestCase
 
@@ -68,6 +70,23 @@ class SectionTests(ProgramTestCase):
         self.assertEqual(clause["coverage"], "mapped")
         self.assertTrue(all(s["coverage"] == "unmapped" for s in clause["sections"].values()))
 
+    def test_the_figure_counts_sections_where_a_clause_has_them(self):
+        # 7 and 9 have no sections and count once each; 8 counts as 8.2 and 8.3.
+        # The fixture maps 1.1 to 7 and 1.2 to 8 as a whole.
+        counts = summarize({"pci_dss": self.coverage()})["pci_dss"]
+        self.assertEqual((counts["total"], counts["mapped"]), (4, 1))
+        # A mapping to a section counts; the whole clause reached none.
+        self.edit("standards/std-access-control.md", 'pci_dss: ["8"]', 'pci_dss: ["8.3"]')
+        counts = summarize({"pci_dss": self.coverage()})["pci_dss"]
+        self.assertEqual((counts["total"], counts["mapped"]), (4, 2))
+
+    def test_a_mapping_to_a_whole_clause_with_sections_is_noted(self):
+        notes = vsr.note_whole_clause_mappings(self.documents())
+        self.assertEqual(len(notes), 1, notes)
+        self.assertIn("1.2 maps to pci_dss 8, which is counted by its sections (8.2 to 8.3)", notes[0])
+        self.edit("standards/std-access-control.md", 'pci_dss: ["8"]', 'pci_dss: ["8.3"]')
+        self.assertEqual(vsr.note_whole_clause_mappings(self.documents()), [])
+
     def test_a_section_unknown_to_the_vocabulary_fails(self):
         self.edit("standards/std-access-control.md", 'pci_dss: ["8"]', 'pci_dss: ["8.9"]')
         errors = vf.validate_framework_coverage_refs()
@@ -93,7 +112,7 @@ class SectionTests(ProgramTestCase):
 
 
 class ShippedPciTests(unittest.TestCase):
-    def test_every_requirement_has_its_sections_and_the_denominator_stays_twelve(self):
+    def test_every_requirement_has_its_sections_and_the_figure_is_out_of_63(self):
         vocab = keel_lib.load_framework_vocab(frameworks_dir=Path("/nonexistent"))
         sections = keel_lib.load_framework_sections(frameworks_dir=Path("/nonexistent"))
         self.assertEqual(len(vocab["pci_dss_4_0_1"]), 12)

@@ -180,8 +180,14 @@ class RealInstanceTests(unittest.TestCase):
 
     def test_build_produces_a_servable_site(self):
         self._add_content()
-        _quiet(cli.cmd_build, argparse.Namespace(target=None))
+        # An editor's folder under program/ is neither checked nor published.
+        hidden = self.instance / "program" / ".claude"
+        hidden.mkdir()
+        (hidden / "settings.local.json").write_text("{}\n", encoding="utf-8")
+        status, output = _quiet(cli.cmd_build, argparse.Namespace(target=None))
+        self.assertEqual(status, 0, output)
         site = self.instance / "_site"
+        self.assertFalse((site / "program" / ".claude").exists())
         # index.html is a redirect into dashboard/; Pages 404s a directory
         # with no index, so its absence would be invisible until deploy.
         for expected in ("index.html", "registry.json", ".nojekyll",

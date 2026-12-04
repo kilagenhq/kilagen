@@ -158,7 +158,7 @@ class TriangleTests(ProgramTestCase):
 
     def test_the_summary_counts_contested_clauses(self):
         counts = summarize(self.coverage())["pci_dss"]
-        self.assertEqual((counts["clauses"], counts["mapped"], counts["contested"]), (3, 2, 1))
+        self.assertEqual((counts["total"], counts["mapped"], counts["contested"]), (3, 2, 1))
 
 
 class StateTests(unittest.TestCase):

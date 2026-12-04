@@ -3,7 +3,7 @@ import { state, isLiveException, supersededBy, statusOf } from '../state.js';
 import { go, setActiveView, setBread, mainEl, rightEl, showRightPanel } from '../nav.js';
 import { safeUrl } from '../security.js';
 import { renderConnections } from '../connections.js';
-import { idLink, objectiveLink, implementsOf } from '../doclink.js';
+import { idLink, objectiveLink, implementsOf, originLabel } from '../doclink.js';
 import { renderStandardTabs } from './standard.js';
 import { renderDocBody } from '../docbody.js';
 import { renderReqText } from '../parsers.js';
@@ -39,13 +39,13 @@ function relatedSection(container, title, ids) {
 }
 
 /* What policy objectives a standard implements: as a whole, and through its
-   headings. The typed link between a policy and its standards, which
+   entries with a title (a heading, or a requirement with a title). The typed link between a policy and its standards, which
    `related` never was. */
 function implementsSection(container, fm) {
   if (fm.type !== 'standard') return;
   const rows = implementsOf(fm.implements).map(function(key) { return { key: key, heading: null }; });
   (fm.requirements || []).forEach(function(entry) {
-    if (!entry || !entry.title || entry.text) return;
+    if (!entry || !entry.title) return;
     implementsOf(entry.implements).forEach(function(key) { rows.push({ key: key, heading: entry }); });
   });
   if (!rows.length) return;
@@ -345,22 +345,32 @@ export function navigateDoc(path) {
    and a banner saying otherwise would be wrong. */
 export function migratedFromRows(container, origins) {
   if (!Array.isArray(origins)) return;
-  origins.forEach(function(origin) {
-    if (!origin) return;
-    const row = mk('div', 'meta-row migrated-from');
-    row.appendChild(mk('span', 'meta-key', 'Migrated from'));
-    const value = mk('span', 'meta-val');
+  const list = origins.filter(function(origin) { return origin && typeof origin === 'object'; });
+  if (!list.length) return;
+  /* One heading for every origin. The day goes once when they were all
+     brought over together, and beside each when they were not. */
+  const days = list.map(function(origin) { return origin.date == null ? '' : String(origin.date); });
+  const oneDay = days.every(function(day) { return day === days[0]; });
+  const row = mk('div', 'meta-row migrated-from');
+  row.appendChild(mk('span', 'meta-key', 'Migrated from'));
+  const value = mk('div', 'meta-val');
+  const ul = mk('ul', 'migrated-from-list');
+  list.forEach(function(origin, index) {
+    const li = mk('li');
     const href = safeUrl(origin.url);
     if (href) {
-      const link = mk('a', 'source-link', 'Original document ↗');
+      const link = mk('a', 'migrated-from-link', originLabel(origin));
       link.href = href; link.target = '_blank'; link.rel = 'noopener noreferrer';
       link.title = String(origin.url);
-      value.appendChild(link);
+      li.appendChild(link);
     } else {
-      value.appendChild(mk('span', 'id-link-missing', String(origin.url || '')));
+      li.appendChild(mk('span', 'id-link-missing', String(origin.url || '')));
     }
-    if (origin.date) value.appendChild(mk('span', 'migrated-from-date', ' ' + origin.date));
-    row.appendChild(value);
-    container.appendChild(row);
+    if (!oneDay && days[index]) li.appendChild(mk('span', 'migrated-from-date', ' ' + days[index]));
+    ul.appendChild(li);
   });
+  value.appendChild(ul);
+  if (oneDay && days[0]) value.appendChild(mk('span', 'migrated-from-date', days[0]));
+  row.appendChild(value);
+  container.appendChild(row);
 }

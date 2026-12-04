@@ -44,17 +44,42 @@ export function docsWithFacet(facet, value) {
     .filter(function(fm) { return fm && Array.isArray(fm[facet]) && fm[facet].indexOf(value) !== -1; });
 }
 
-/* Clauses with a requirement mapped to them, out of the clauses a framework
-   publishes. The sidebar, the landing page and the Compliance lens each print
-   this ratio, and computing it in three places is how three pages come to
-   disagree about the one number the program is entitled to compute. */
+/* What one clause adds to its framework's figure, one part per counted unit.
+   A clause with sections is counted by them, each reached only by a mapping
+   to that section; a mapping to the whole clause reaches none. A clause
+   without sections counts once. The same rule as generate_coverage.counted. */
+export function countedParts(entry) {
+  const sections = (entry && entry.sections) || {};
+  const refs = Object.keys(sections);
+  if (refs.length) {
+    return refs.map(function(ref) {
+      return { section: true, mapped: sections[ref].coverage === 'mapped', requirements: sections[ref].requirements || [] };
+    });
+  }
+  return [{ section: false, mapped: !!entry && entry.coverage === 'mapped', requirements: (entry && entry.requirements) || [] }];
+}
+
+/* Mapped parts out of all of them, for some clauses of a framework, and what
+   a part is called: "sections" where every clause is counted by its sections. */
+export function partsStats(entries) {
+  const parts = [];
+  entries.forEach(function(entry) { if (entry) countedParts(entry).forEach(function(p) { parts.push(p); }); });
+  const sections = parts.filter(function(p) { return p.section; }).length;
+  return {
+    total: parts.length,
+    mapped: parts.filter(function(p) { return p.mapped; }).length,
+    unit: !parts.length || !sections ? 'clauses' : sections === parts.length ? 'sections' : 'clauses and sections',
+    parts: parts,
+  };
+}
+
+/* The parts of a framework with a requirement mapped to them, out of all of
+   them. The sidebar, the landing page and the Compliance lens each print this
+   ratio, and computing it in three places is how three pages come to disagree
+   about the one number the program is entitled to compute. */
 export function coverageOf(fw) {
   const clauses = state.coverage[fw] || {};
-  const refs = Object.keys(clauses);
-  return {
-    total: refs.length,
-    mapped: refs.filter(function(r) { return clauses[r].coverage === 'mapped'; }).length,
-  };
+  return partsStats(Object.keys(clauses).map(function(r) { return clauses[r]; }));
 }
 
 /* An entry of a standard's `requirements` with a title and no text is a

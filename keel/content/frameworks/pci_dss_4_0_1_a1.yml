@@ -14,7 +14,7 @@ description: >
   The additional PCI DSS requirements for multi-tenant service providers: a
   provider hosting several customers keeps each one's environment and data
   apart, and supports their logging and incident response.
-granularity: The single requirement A1, with its sections A1.1 and A1.2. Coverage counts A1.
+granularity: The single requirement A1, with its sections A1.1 and A1.2. Coverage counts the two sections.
 
 resources:
   - name: PCI DSS v4.0.1 document library

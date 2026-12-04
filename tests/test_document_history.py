@@ -61,6 +61,19 @@ class MigratedFromSchemaTests(unittest.TestCase):
                               "  - url: https://docs.example.com/d/two\n"
                               "    date: 2026-12-02\n"))
 
+    def test_two_origins_can_be_told_apart_by_a_label(self):
+        self.assertTrue(valid(POLICY + "migrated_from:\n"
+                              "  - url: https://docs.example.com/d/in-force\n"
+                              "    date: 2026-12-02\n"
+                              "    label: Version 2.0, in force\n"
+                              "  - url: https://docs.example.com/d/form\n"
+                              "    date: 2026-12-02\n"
+                              "    label: Form 7.1.5\n"))
+        self.assertFalse(valid(POLICY + "migrated_from:\n"
+                                        "  - url: https://docs.example.com/d/in-force\n"
+                                        "    date: 2026-12-02\n"
+                                        "    label: \"\"\n"))
+
     def test_every_type_accepts_it(self):
         # A role is the type with the fewest fields of its own.
         role = ("id: role-owner\ntype: role\ntitle: Owner\ndescription: The role.\n"
@@ -187,10 +200,71 @@ class HistoryFileCheckTests(ProgramTestCase):
         self.with_history(STANDARD_HISTORY.replace("date: 2026-01-04", "date: 2026-12-02"))
         self.assertEqual(vsr.check_history(self.documents()), [])
 
+    def test_an_unapproved_version_in_force_is_noted_and_passes(self):
+        self.with_history(STANDARD_HISTORY.replace("    approved_by: [role-owner]\n", ""))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = vsr.main()
+        self.assertEqual(code, 0, out.getvalue())
+        self.assertIn("version '1.2' is in force but was never approved (last approved: none)",
+                      out.getvalue())
+
     def test_an_approver_that_is_no_role_is_reported(self):
         self.with_history(STANDARD_HISTORY.replace("approved_by: [role-owner]", "approved_by: [role-ghost]"))
         errors = vsr.check_roles(self.documents())
         self.assertTrue(any("history[0].approved_by" in e and "role-ghost" in e for e in errors), errors)
+
+
+def _doc(*entries, status="active", migrated=None):
+    """A document dict as scan_documents gives it: entries are (version, date, approved)."""
+    doc = {"path": "program/standards/std-x.md", "status": status,
+           "history": [{"version": v, "date": d, "change": "A change.",
+                        **({"approved_by": ["role-owner"]} if ok else {})}
+                       for v, d, ok in entries]}
+    if migrated:
+        doc["migrated_from"] = [{"url": "https://docs.example.com/x", "date": d} for d in migrated]
+    return doc
+
+
+class UnapprovedVersionTests(unittest.TestCase):
+    """The text in force was never approved: a note from `check refs`, never a failure."""
+
+    def test_an_approved_newest_entry_says_nothing(self):
+        self.assertEqual(vsr.note_unapproved_versions([_doc(("1.1", "2026-02-01", True),
+                                                            ("1", "2026-01-01", False))]), [])
+
+    def test_an_unapproved_newest_entry_is_noted_with_the_last_approved_one(self):
+        notes = vsr.note_unapproved_versions([_doc(("2.0", "2026-09-15", False),
+                                                   ("1", "2026-02-10", True))])
+        self.assertEqual(len(notes), 1)
+        self.assertIn("version '2.0' is in force but was never approved (last approved: version '1')",
+                      notes[0])
+
+    def test_the_migration_entry_is_not_an_approval_of_the_text(self):
+        # 2.1 records the move on the day of the migration; 2.0 is the text, unapproved.
+        notes = vsr.note_unapproved_versions([_doc(("2.1", "2026-12-01", True),
+                                                   ("2.0", "2026-09-15", False),
+                                                   ("1", "2026-02-10", True),
+                                                   migrated=["2026-12-01", "2026-12-01"])])
+        self.assertEqual(len(notes), 1)
+        self.assertIn("version '2.0'", notes[0])
+
+    def test_a_version_that_was_never_approved_at_all_says_none(self):
+        notes = vsr.note_unapproved_versions([_doc(("1.2", "2026-12-01", True),
+                                                   ("1.1", "2026-05-20", False),
+                                                   migrated=["2026-12-01"])])
+        self.assertIn("(last approved: none)", notes[0])
+
+    def test_a_version_approved_after_the_migration_says_nothing(self):
+        self.assertEqual(vsr.note_unapproved_versions([_doc(("1.3", "2027-02-15", True),
+                                                            ("1.2", "2026-12-01", True),
+                                                            ("1.1", "2026-05-20", False),
+                                                            migrated=["2026-12-01"])]), [])
+
+    def test_a_draft_is_not_in_force(self):
+        self.assertEqual(vsr.note_unapproved_versions([_doc(("0.1", "2026-12-01", False),
+                                                            status="draft")]), [])
+
 
 
 def _git(*args, cwd):

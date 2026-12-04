@@ -214,6 +214,38 @@ approved_by: [role-ciso]
         self.assertTrue(valid(exception + "expires: 2027-02-01\n"))
 
 
+
+class ApproverTests(unittest.TestCase):
+    """A procedure is approved like a policy: the auditor asks who approved it."""
+
+    PREFIXES = {"process": "pro", "runbook": "rb", "playbook": "pb", "guideline": "gl"}
+
+    def _doc(self, kind: str, prefix: str, extra: str = "") -> str:
+        return f"""\
+id: {prefix}-account-review
+type: {kind}
+title: Account review
+description: How accounts are reviewed.
+status: active
+owner: role-ciso
+last_reviewed: 2026-01-01
+next_review: 2027-01-01
+""" + extra
+
+    def test_a_procedure_may_name_its_approvers(self):
+        for kind, prefix in self.PREFIXES.items():
+            with self.subTest(kind=kind):
+                self.assertTrue(valid(self._doc(kind, prefix)))
+                self.assertTrue(valid(self._doc(kind, prefix, "approved_by: [role-ciso]\n")))
+
+    def test_an_approver_is_a_role_not_a_name(self):
+        for kind, prefix in self.PREFIXES.items():
+            with self.subTest(kind=kind):
+                self.assertFalse(valid(self._doc(kind, prefix, "approved_by: [Jane Doe]\n")))
+
+    def test_a_role_still_carries_no_approver(self):
+        self.assertFalse(valid(self._doc("role", "role", "approved_by: [role-ciso]\n")))
+
 class EvidenceTests(unittest.TestCase):
     """Evidence demonstrates a requirement, so it lives inside one.
 

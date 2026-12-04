@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import unittest
 
+from kilagen.libs import keel_lib
 from kilagen.libs.keel_lib import TYPES
 from kilagen.libs.validate_frontmatter import validate_id_uniqueness, validate_layout
 from tests.support import GAP, ProgramTestCase
@@ -61,6 +62,18 @@ class LayoutTests(ProgramTestCase):
         self.write("standards/iam/std-access-control.md", standard)
         errors = validate_layout()
         self.assertTrue(any("takes no subfolders" in e for e in errors), errors)
+
+    def test_an_editors_hidden_folder_is_not_read(self):
+        # An editor leaves .claude/ or .obsidian/ under program/: no documents
+        # in it, and nothing in it for check to report.
+        self.write(".claude/settings.local.json", "{}\n")
+        (self.program / ".claude" / "cache.bin").write_bytes(b"\x00\x01\x02")
+        self.write("standards/.obsidian/notes.md", "no frontmatter here\n")
+        self.assertEqual(validate_layout(), [])
+        self.assertFalse(any(".obsidian" in str(p) for p in keel_lib.document_files()))
+        self.assertEqual(keel_lib.unrecognised_program_files(), [])
+        from kilagen.libs import validate_semantic_refs as vsr
+        self.assertEqual(vsr.check_no_binaries(), [])
 
     def test_a_folder_that_is_not_a_type_is_reported(self):
         # The whole point of the layout: somebody re-creating a domain

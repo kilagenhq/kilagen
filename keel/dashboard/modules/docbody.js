@@ -5,7 +5,7 @@ import { isHeading, docById } from './state.js';
 import { mkScopeTag, mkImplementsTag } from './requirement.js';
 import { safeFetch, hookLinks, safeUrl } from './security.js';
 import { go } from './nav.js';
-import { idLink } from './doclink.js';
+import { idLink, originLabel } from './doclink.js';
 
 /* The document's own words, fetched once.
  *
@@ -78,8 +78,9 @@ export function renderDocBody(container, path, title, opts) {
  * It is frontmatter (`history`), not prose: an approval is not a commit, and
  * a table kept by hand in the body could not be checked. It is the first
  * section of the document, under the title, and it starts closed — the text
- * is what a reader came for. The origins of a migrated document are its last
- * rows, because that is where its history goes on: in the original.
+ * is what a reader came for. The originals of a migrated document are named
+ * in the row of the migration, the entry dated on the day they were brought
+ * over: "Migrated from: Version 2.0, Version 1" after its change.
  */
 
 function historyRows(fm) {
@@ -87,16 +88,45 @@ function historyRows(fm) {
   (Array.isArray(fm.history) ? fm.history : []).forEach(function(entry) {
     if (!entry || typeof entry !== 'object') return;
     rows.push({ version: entry.version, date: entry.date, change: entry.change,
-                approvedBy: entry.approved_by, origin: null });
+                approvedBy: entry.approved_by, origins: [], migration: false });
   });
   (Array.isArray(fm.migrated_from) ? fm.migrated_from : []).forEach(function(origin) {
     if (!origin || typeof origin !== 'object') return;
-    /* No date in the Date column: the day of the migration is later than the
-       versions above it, and the table reads newest first. It goes with the
-       link instead, so the origin closes the table. */
-    rows.push({ version: '', date: '', change: '', approvedBy: null, origin: origin });
+    const day = origin.date == null ? '' : String(origin.date);
+    let row = rows.find(function(r) { return day && r.date != null && String(r.date) === day; });
+    /* No entry records the migration: one row of its own for that day, in
+       date order, so the table still reads newest first. */
+    if (!row) {
+      row = { version: '', date: day, change: '', approvedBy: null, origins: [], migration: true };
+      const at = rows.findIndex(function(r) { return r.date != null && String(r.date) < day; });
+      if (at === -1) rows.push(row);
+      else rows.splice(at, 0, row);
+    }
+    row.origins.push(origin);
   });
   return rows;
+}
+
+/* "Migrated from: " and one plain link per original, by its label. */
+function appendOrigins(cell, origins) {
+  if (!origins.length) return;
+  const line = mk('span', 'doc-history-origins');
+  if (cell.textContent) cell.appendChild(document.createTextNode(' '));
+  line.appendChild(document.createTextNode('Migrated from: '));
+  origins.forEach(function(origin, index) {
+    if (index) line.appendChild(document.createTextNode(', '));
+    const name = originLabel(origin);
+    const href = safeUrl(origin.url);
+    if (href) {
+      const link = mk('a', 'doc-history-origin', name);
+      link.href = href; link.target = '_blank'; link.rel = 'noopener noreferrer';
+      link.title = String(origin.url);
+      line.appendChild(link);
+    } else {
+      line.appendChild(mk('span', 'id-link-missing', name + ': ' + String(origin.url || '')));
+    }
+  });
+  cell.appendChild(line);
 }
 
 /**
@@ -127,28 +157,17 @@ export function historySection(fm) {
     tr.appendChild(mk('td', 'doc-history-version', row.version == null ? '' : String(row.version)));
     tr.appendChild(mk('td', 'doc-history-date', row.date == null ? '' : String(row.date)));
     const change = mk('td', 'doc-history-change');
-    if (row.origin) {
-      const href = safeUrl(row.origin.url);
-      if (href) {
-        const link = mk('a', 'source-link', 'Original document');
-        link.href = href; link.target = '_blank'; link.rel = 'noopener noreferrer';
-        link.title = String(row.origin.url);
-        change.appendChild(link);
-      } else {
-        change.appendChild(mk('span', 'id-link-missing', 'Original document: ' + String(row.origin.url || '')));
-      }
-      if (row.origin.date) {
-        change.appendChild(document.createTextNode(', migrated on ' + String(row.origin.date)));
-      }
-    } else {
-      change.textContent = row.change == null ? '' : String(row.change);
-    }
+    change.textContent = row.change == null ? '' : String(row.change);
+    appendOrigins(change, row.origins);
     tr.appendChild(change);
     const approvers = mk('td', 'doc-history-approvers');
-    (Array.isArray(row.approvedBy) ? row.approvedBy : []).forEach(function(role, index) {
+    const roles = Array.isArray(row.approvedBy) ? row.approvedBy : [];
+    roles.forEach(function(role, index) {
       if (index) approvers.appendChild(document.createTextNode(', '));
       approvers.appendChild(idLink(String(role), true));
     });
+    /* An empty cell reads like a gap in the table; say what it means. */
+    if (!roles.length && !row.migration) approvers.appendChild(mk('span', 'doc-history-unapproved', 'Not approved'));
     tr.appendChild(approvers);
     tbody.appendChild(tr);
   });
@@ -226,6 +245,8 @@ export function requirementsSection(fm, opts) {
       h.appendChild(ref);
       h.appendChild(document.createTextNode(' ' + String(req.title)));
       if (scope) h.appendChild(scope);
+      const titledImpl = mkImplementsTag(req.implements);
+      if (titledImpl) h.appendChild(titledImpl);
       place(h);
       row.appendChild(mk('span', 'doc-req-ref'));
     } else {
@@ -277,7 +298,7 @@ function implementerRow(impl) {
     (std && std.title ? std.title : impl.standard));
   if (impl.heading) {
     const heading = std && (std.requirements || []).find(function(r) {
-      return isHeading(r) && String(r.ref) === String(impl.heading);
+      return r && r.title && String(r.ref) === String(impl.heading);
     });
     name.textContent += ' \u2014 ' + impl.heading + (heading && heading.title ? ' ' + heading.title : '');
   }

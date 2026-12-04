@@ -81,9 +81,9 @@ Rules `check` enforces: the year partition is a property of the type, not a choi
 
 ## Frontmatter
 
-Every document declares its identity (`id`, `type`, `title`, `description`), its lifecycle (`status`, `owner`, `version`, `last_reviewed`, `next_review` — immutable types carry a single date instead, and `gap` and `exception` carry no `status` at all because theirs is computed from write-once facts), its facets (`domains`, `capabilities`, `systems`, all multivalued, all validated against `model/`), and its relations (`related`, a flat list of ids whose types are derived from their prefixes). A document that has to show its revisions keeps them in `history:`, newest first: the table auditors ask to see inside the document, drawn first and closed on its page and printed at the top of a published copy.
+Every document declares its identity (`id`, `type`, `title`, `description`), its lifecycle (`status`, `owner`, `version`, `last_reviewed`, `next_review` — a `draft` that nobody has reviewed yet carries no `last_reviewed`; immutable types carry a single date instead, and `gap` and `exception` carry no `status` at all because theirs is computed from write-once facts), its facets (`domains`, `capabilities`, `systems`, all multivalued, all validated against `model/`), and its relations (`related`, a flat list of ids whose types are derived from their prefixes). A document that has to show its revisions keeps them in `history:`, newest first: the table auditors ask to see inside the document, drawn first and closed on its page and printed at the top of a published copy. An entry with no `approved_by` reads "Not approved", and `kilagen check refs` notes an `active` document whose text in force was never approved; the entry written on the day of a migration records the move, not an approval of the text.
 
-Bulky material is never committed. The proof of a requirement is declared once in the evidence catalog, `program/model/evidence.yml`, with the folder where it is kept, and the requirement's `evidence:` lists its ids; a document that summarises something larger points at the original with `source_of_truth:`. A document migrated from somewhere else names its origins with `migrated_from:` (address and day): unlike `source_of_truth`, the original no longer rules.
+Bulky material is never committed. The proof of a requirement is declared once in the evidence catalog, `program/model/evidence.yml`, with the folder where it is kept, and the requirement's `evidence:` lists its ids; a document that summarises something larger points at the original with `source_of_truth:`. A document migrated from somewhere else names its origins with `migrated_from:` (address, day and, when there are several to tell apart, a `label`): unlike `source_of_truth`, the original no longer rules.
 
 `schemas/frontmatter.schema.json` is the machine-readable source of truth; `templates/` is the readable one.
 
@@ -124,7 +124,7 @@ The narrative above never grows. Every new decision about the framework is born 
 | [adr-revision-history](adrs/adr-revision-history.md) | A document's revisions and its origin are frontmatter, written by hand; a table only grows, checked against the base branch. |
 | [adr-requirement-scope](adrs/adr-requirement-scope.md) | A requirement's scope is one id from an optional vocabulary, inherited from its heading by numbering. |
 | [adr-policy-objectives](adrs/adr-policy-objectives.md) | A policy numbers its objectives; a standard or one of its headings implements one, checked and counted on the policy's page. |
-| [adr-framework-sections](adrs/adr-framework-sections.md) | A clause may list its sections; a mapping to one counts towards the clause, and the denominator does not move. |
+| [adr-framework-sections](adrs/adr-framework-sections.md) | A clause may list its sections; a framework with sections is counted by them, and a mapping to a whole clause counts towards none. |
 | [adr-one-document](adrs/adr-one-document.md) | A standard reads as one document in a fixed order: history, body, requirements; the working view stays a tab. |
 
 ## Related files

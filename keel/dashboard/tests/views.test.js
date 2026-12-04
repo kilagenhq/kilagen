@@ -511,7 +511,10 @@ describe('Compliance', () => {
     const { renderCompliance } = await import('../modules/views/compliance.js');
     renderCompliance(null);
     expect(main()).toContain('PCI DSS v4.0');
-    expect(main()).toContain('1 / 2');
+    // Counted by parts: 7 has no sections and counts once; 8 counts as 8.2
+    // (reached) and 8.3 (not). A mapping to the whole of 8 would reach neither.
+    expect(main()).toContain('1 / 3');
+    expect(main()).toContain('clauses and sections mapped');
     expect(main()).toContain('mandatory');
     expect(main()).toContain('with an open gap');
     expect(errors).toEqual([]);
@@ -890,6 +893,27 @@ describe('Document', () => {
     expect(errors).toEqual([]);
   });
 
+  it('names who approved a process in its panel and in Program, as for a standard', async () => {
+    const { navigateDoc } = await import('../modules/views/doc.js');
+    const { renderBrowse } = await import('../modules/views/browse.js');
+    state.fmCache['processes/pro-access-review.md'] = {
+      path: 'processes/pro-access-review.md', id: 'pro-access-review', type: 'process',
+      title: 'Access review', status: 'active', owner: 'role-owner', approved_by: ['role-owner'],
+      last_reviewed: '2026-01-01', next_review: '2030-01-01',
+    };
+    state.idToPath['pro-access-review'] = 'processes/pro-access-review.md';
+    state.allDocs.push({ path: 'processes/pro-access-review.md', name: 'pro-access-review.md' });
+    state.bodyCache['processes/pro-access-review.md'] = '## Steps\n\nDo it.';
+    navigateDoc('processes/pro-access-review.md');
+    const row = [...document.querySelectorAll('#right .meta-row')]
+      .find((r) => r.querySelector('.meta-key') && r.querySelector('.meta-key').textContent === 'Approved by');
+    expect(row).toBeDefined();
+    expect(row.textContent).toContain('Owner');
+    renderBrowse('process');
+    expect(document.querySelector('#main table tr').textContent).toContain('Approved by');
+    expect(errors).toEqual([]);
+  });
+
   it('says where a migrated document came from, under Source and with no banner', async () => {
     const { navigateDoc } = await import('../modules/views/doc.js');
     navigateDoc('policies/pol-info-sec.md');
@@ -906,7 +930,7 @@ describe('Document', () => {
     expect(errors).toEqual([]);
   });
 
-  it('draws the revision table first, closed, with the origin as its last row', async () => {
+  it('draws the revision table first, closed, with the origin in the row of the migration', async () => {
     const { navigateDoc } = await import('../modules/views/doc.js');
     state.bodyCache['policies/pol-info-sec.md'] = '# Information Security\n\n## Purpose\n\nWhy it exists.\n\n## Scope\n\nWho it covers.';
     navigateDoc('policies/pol-info-sec.md');
@@ -919,20 +943,100 @@ describe('Document', () => {
     // What the policy intends is in view on arrival, as a standard's requirements are.
     expect(heads.map((h) => h.getAttribute('aria-expanded'))).toEqual(['false', 'true', 'false', 'true']);
     const rows = [...document.querySelectorAll('#main .doc-history tbody tr')];
-    expect(rows.map((r) => r.querySelector('.doc-history-version').textContent)).toEqual(['1.1', '1', '']);
+    // No row of its own for the origin: it is named in the entry of the migration.
+    expect(rows.map((r) => r.querySelector('.doc-history-version').textContent)).toEqual(['1.1', '1']);
     // Approvers by name, the id on hover, and still a link to the role.
     const approver = rows[0].querySelector('.doc-history-approvers .id-link');
     expect(approver.textContent).toBe('Owner');
     expect(approver.title).toBe('role-owner');
     expect(approver.getAttribute('role')).toBe('link');
-    const origin = rows[2].querySelector('a');
+    // A version nobody approved says so, instead of leaving a blank cell.
+    expect(rows[1].querySelector('.doc-history-approvers').textContent).toBe('Not approved');
+    // The origin follows the change of the entry dated on the day of the
+    // migration, as a plain link; the date is the row's, not repeated.
+    expect(rows[0].querySelector('.doc-history-change').textContent)
+      .toBe('Migrated to the repository. Wording unchanged. Migrated from: Original document');
+    const origin = rows[0].querySelector('.doc-history-change a');
     expect(origin.textContent).toBe('Original document');
     expect(origin.getAttribute('href')).toBe('https://docs.example.com/original-policy');
-    // The origin closes the table without a date of its own: the day of the
-    // migration would sit, out of order, under the versions it predates.
-    expect(rows[2].querySelector('.doc-history-date').textContent).toBe('');
-    expect(rows[2].querySelector('.doc-history-change').textContent).toBe('Original document, migrated on 2026-12-02');
+    expect(origin.classList.contains('source-link')).toBe(false);
     expect(errors).toEqual([]);
+  });
+
+  it('names each original by its label, in History and in the panel', async () => {
+    const { navigateDoc } = await import('../modules/views/doc.js');
+    const fm = state.fmCache['policies/pol-info-sec.md'];
+    const origins = fm.migrated_from;
+    fm.migrated_from = [
+      { url: 'https://docs.example.com/in-force', date: '2026-12-02', label: 'Version 2.0, in force' },
+      { url: 'https://docs.example.com/approved', date: '2026-12-02' },
+    ];
+    try {
+      state.bodyCache['policies/pol-info-sec.md'] = '## Purpose\n\nWhy it exists.';
+      navigateDoc('policies/pol-info-sec.md');
+      const rows = [...document.querySelectorAll('#main .doc-history tbody tr')];
+      expect(rows).toHaveLength(2);
+      expect(rows[0].querySelector('.doc-history-origins').textContent)
+        .toBe('Migrated from: Version 2.0, in force, Original document');
+      // One heading in the panel, the originals as a list under it, and the
+      // day once, since both were brought over on it.
+      const panel = [...document.querySelectorAll('#right .migrated-from')];
+      expect(panel).toHaveLength(1);
+      const links = [...panel[0].querySelectorAll('li a')].map((a) => a.textContent);
+      expect(links).toEqual(['Version 2.0, in force', 'Original document']);
+      const days = [...panel[0].querySelectorAll('.migrated-from-date')].map((s) => s.textContent);
+      expect(days).toEqual(['2026-12-02']);
+      expect(errors).toEqual([]);
+    } finally {
+      fm.migrated_from = origins;
+    }
+  });
+
+  it('gives a migration no entry records a row of its own, in date order', async () => {
+    const { navigateDoc } = await import('../modules/views/doc.js');
+    const fm = state.fmCache['policies/pol-info-sec.md'];
+    const origins = fm.migrated_from;
+    fm.migrated_from = [
+      { url: 'https://docs.example.com/first', date: '2026-06-01', label: 'Form 7.1' },
+      { url: 'https://docs.example.com/second', date: '2026-06-01', label: 'Form 7.2' },
+    ];
+    try {
+      state.bodyCache['policies/pol-info-sec.md'] = '## Purpose\n\nWhy it exists.';
+      navigateDoc('policies/pol-info-sec.md');
+      const rows = [...document.querySelectorAll('#main .doc-history tbody tr')];
+      // One row for the day, between the versions it falls between.
+      expect(rows.map((r) => r.querySelector('.doc-history-date').textContent))
+        .toEqual(['2026-12-02', '2026-06-01', '2026-01-29']);
+      expect(rows[1].querySelector('.doc-history-version').textContent).toBe('');
+      expect(rows[1].querySelector('.doc-history-change').textContent).toBe('Migrated from: Form 7.1, Form 7.2');
+      // A migration is not a revision: nobody had to approve it.
+      expect(rows[1].querySelector('.doc-history-approvers').textContent).toBe('');
+      expect(rows[0].querySelector('.doc-history-origins')).toBeNull();
+      expect(errors).toEqual([]);
+    } finally {
+      fm.migrated_from = origins;
+    }
+  });
+
+  it('writes the day beside each original when they were brought over on different days', async () => {
+    const { navigateDoc } = await import('../modules/views/doc.js');
+    const fm = state.fmCache['policies/pol-info-sec.md'];
+    const origins = fm.migrated_from;
+    fm.migrated_from = [
+      { url: 'https://docs.example.com/in-force', date: '2026-12-02', label: 'Version 2.0' },
+      { url: 'https://docs.example.com/older', date: '2026-06-01', label: 'Version 1' },
+    ];
+    try {
+      state.bodyCache['policies/pol-info-sec.md'] = '## Purpose\n\nWhy it exists.';
+      navigateDoc('policies/pol-info-sec.md');
+      const panel = [...document.querySelectorAll('#right .migrated-from')];
+      expect(panel).toHaveLength(1);
+      expect([...panel[0].querySelectorAll('li')].map((li) => li.textContent))
+        .toEqual(['Version 2.0 2026-12-02', 'Version 1 2026-06-01']);
+      expect(errors).toEqual([]);
+    } finally {
+      fm.migrated_from = origins;
+    }
   });
 
   it('leaves the text before the first heading in view, not inside the closed History', async () => {
@@ -1016,6 +1120,32 @@ describe('Document', () => {
     expect(right()).toContain('through 1 Accounts');
     tag.click();
     expect(location.hash).toContain('doc/policies/pol-info-sec.md');
+  });
+
+  it('shows what a requirement with a title implements, and names it on the policy', async () => {
+    const { state } = await import('../modules/state.js');
+    state.bodyCache['standards/std-access-control.md'] = 'Text.';
+    const fm = state.fmCache['standards/std-access-control.md'];
+    const entry = fm.requirements.find((r) => r.ref === '1.2');
+    const objective = state.objectives['pol-info-sec#2'];
+    entry.title = 'Unique accounts'; entry.implements = 'pol-info-sec#2';
+    objective.implemented_by = [{ standard: 'std-access-control', heading: '1.2', requirements: ['std-access-control#1.2'] }];
+    try {
+      await openStandard();
+      const titled = document.querySelector('#main .doc-body h3.doc-req-titled');
+      expect(titled.querySelector('.req-implements .objective-link').textContent).toBe('Information Security, objective 2');
+      expect(right()).toContain('through 1.2 Unique accounts');
+      const { navigateDoc } = await import('../modules/views/doc.js');
+      state.bodyCache['policies/pol-info-sec.md'] = '## Purpose\n\nWhy it exists.';
+      navigateDoc('policies/pol-info-sec.md');
+      const name = document.querySelectorAll('#main .doc-obj')[1].querySelector('.doc-obj-std-name');
+      expect(name.textContent).toBe('Access Control \u2014 1.2 Unique accounts');
+      name.click();
+      expect(decodeURIComponent(location.hash)).toBe('#doc/standards/std-access-control.md?tab=requirements&req=1.2');
+      expect(errors).toEqual([]);
+    } finally {
+      delete entry.title; delete entry.implements; objective.implemented_by = [];
+    }
   });
 
   it('marks a reference to an objective that does not exist', async () => {
@@ -1674,7 +1804,7 @@ describe('Slicing by standard', () => {
     renderCompliance('pci_dss');
     // Clause 8 is reached through std-access-control#1.2; clause 7 is not reached at all.
     expect(main()).toContain('std-access-control');
-    expect(main()).toContain('clauses are reached by the selected standard');
+    expect(main()).toContain('1 of 3 clauses and sections are reached by the selected standard');
     const rows = [...document.querySelectorAll('#main .compliance-table tr')];
     expect(rows).toHaveLength(2); // the header and clause 8
     expect(errors).toEqual([]);
@@ -1704,7 +1834,7 @@ describe('Slicing by standard', () => {
       expect(rows).toHaveLength(1);
       expect(rows[0]).toContain('1.3');
       expect(main()).toContain('Cardholder data environment');
-      expect(main()).toContain('clauses are reached by the selected requirements');
+      expect(main()).toContain('clauses and sections are reached by the selected requirements');
       // Without a scope, 1.2 applies everywhere, so in the CDE too.
       REGISTRY.requirements['std-access-control#1.2'] = general;
       REGISTRY.requirements['std-access-control#1.4'] = { standard: 'std-access-control', ref: '1.4', scope: 'corp', text: 'Office badges.', gaps: [], exceptions: [] };

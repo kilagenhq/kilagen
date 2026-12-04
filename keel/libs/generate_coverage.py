@@ -64,8 +64,7 @@ def build_coverage(config: dict, documents: list[dict], vocab: dict[str, list[st
     A clause with sections (10.1 to 10.7 under 10) is mapped when a
     requirement maps to it or to any of its sections; its ``requirements`` are
     all of them, and ``sections`` says which section each mapping reached.
-    The sections are never counted on their own: the denominator is the
-    clause list, as the framework file states it.
+    What the figure counts is decided by ``counted``, not here.
 
     Returns:
         ``{framework_id: {clause_ref: {coverage, requirements, gaps, exceptions[, sections]}}}``,
@@ -112,13 +111,28 @@ def build_coverage(config: dict, documents: list[dict], vocab: dict[str, list[st
     return coverage
 
 
+def counted(entry: dict) -> list[bool]:
+    """What one clause adds to a framework's figure: one flag per counted part.
+
+    A clause with sections is counted by its sections, each mapped only when a
+    requirement maps to that section; a mapping to the whole clause reaches
+    none of them (``check refs`` notes it). A clause without sections counts
+    once. So PCI DSS v4.0.1 is out of 63, and one broad mapping cannot make a
+    requirement read as answered.
+    """
+    if entry.get("sections"):
+        return [s["coverage"] == "mapped" for s in entry["sections"].values()]
+    return [entry["coverage"] == "mapped"]
+
+
 def summarize(coverage: dict) -> dict[str, dict[str, int]]:
     """Counts per framework, for the build's one-line report."""
     summary = {}
     for fw_id, clauses in coverage.items():
+        parts = [flag for c in clauses.values() for flag in counted(c)]
         summary[fw_id] = {
-            "clauses": len(clauses),
-            "mapped": sum(1 for c in clauses.values() if c["coverage"] == "mapped"),
+            "total": len(parts),
+            "mapped": sum(parts),
             "contested": sum(1 for c in clauses.values() if c["gaps"] or c["exceptions"]),
         }
     return summary
